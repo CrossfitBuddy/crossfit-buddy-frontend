@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { message } from 'antd'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { findCatalogItem, defaultParamsForCatalogItem } from '../features/workouts/workoutFormatCatalog'
 import { CreateWorkoutError } from '../features/workouts/createWorkoutTypes'
@@ -11,6 +12,10 @@ import { WorkoutCreatePage } from './WorkoutCreatePage'
 
 const createOwnWorkout = vi.fn()
 const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }))
+
+afterEach(async () => {
+  await act(async () => message.destroy())
+})
 
 vi.mock('../app/auth/useAuth', () => ({
   useAuth: () => ({ signOut, user: { id: 'a' }, activeRole: 'ATHLETE' }),
