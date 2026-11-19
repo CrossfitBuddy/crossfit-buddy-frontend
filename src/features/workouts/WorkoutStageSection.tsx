@@ -11,6 +11,7 @@ type WorkoutStageSectionProps = {
   stage: WorkoutStageDraft
   onStartRound: (stageIndex: number) => void
   required?: boolean
+  disabled?: boolean
 }
 
 export function WorkoutStageSection({
@@ -19,6 +20,7 @@ export function WorkoutStageSection({
   stage,
   onStartRound,
   required,
+  disabled,
 }: WorkoutStageSectionProps) {
   const paramFields = stage.format ? stageParamFields(stage.format) : []
   const invalidParams = stage.format ? invalidStageParamFields(stage.format, stage.params) : []
@@ -38,6 +40,7 @@ export function WorkoutStageSection({
       </div>
 
       <Select
+        disabled={disabled}
         className="workout-stage-select"
         size="large"
         placeholder="Формат этапа"
@@ -76,6 +79,7 @@ export function WorkoutStageSection({
                 <label className="workout-stage-param-label" htmlFor={inputId}>{field.label}</label>
                 <div className="workout-stage-param-control">
                   <InputNumber
+                    disabled={disabled}
                     id={inputId}
                     className="workout-stage-param-input"
                     size="large"
@@ -135,7 +139,7 @@ export function WorkoutStageSection({
         )}
       </div>
 
-      <Button className="workout-stage-action mt-5" block size="large" onClick={() => onStartRound(stageIndex)}>
+      <Button className="workout-stage-action mt-5" block size="large" disabled={disabled} onClick={() => onStartRound(stageIndex)}>
         {stage.round.length ? 'Изменить раунд' : 'Собрать раунд'}
       </Button>
     </section>

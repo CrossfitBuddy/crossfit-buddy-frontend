@@ -1,35 +1,50 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { ExerciseCatalog } from '../exercises/ExerciseCatalog'
-import { mockCatalogApi } from '../exercises/mockCatalogApi'
+import { WorkoutsPage } from './WorkoutsPage'
 import type { CatalogApi } from '../exercises/catalogApi'
 import type { Exercise } from '../exercises/catalog'
+import { buildOwnWorkoutRequest } from './buildOwnWorkoutRequest'
+import { ExerciseCatalog } from '../exercises/ExerciseCatalog'
+import { mockCatalogApi } from '../exercises/mockCatalogApi'
 import { resetCatalogSearch } from '../exercises/catalogSearch'
 import { RoundRoute } from '../exercises/RoundRoute'
 import { resetSelection } from '../exercises/selection'
 import { WorkoutCreatePage } from '../../pages/WorkoutCreatePage'
 import { findCatalogItem, defaultParamsForCatalogItem } from './workoutFormatCatalog'
 import { getWorkoutDraft, patchWorkoutDraft, patchWorkoutStage, resetWorkoutDraft } from './workoutDraft'
-import { buildOwnWorkoutRequest } from './buildOwnWorkoutRequest'
+import type { CreateOwnWorkoutApi } from './createOwnWorkoutApi'
+
+const createOwnWorkout = vi.fn<CreateOwnWorkoutApi['createOwnWorkout']>()
+const workoutId = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
+
+vi.mock('../../app/auth/useAuth', () => ({
+  useAuth: () => ({ signOut: vi.fn(), user: { id: 'athlete' }, activeRole: 'ATHLETE' }),
+}))
+vi.mock('../../api/http', () => ({ api: { get: vi.fn() } }))
 
 beforeEach(() => {
   resetWorkoutDraft()
   resetSelection()
   resetCatalogSearch()
+  createOwnWorkout.mockReset()
+  createOwnWorkout.mockResolvedValue({ id: workoutId })
 })
 
-function renderCreateFlow(path = '/workouts/new', api: CatalogApi = mockCatalogApi) {
+async function renderCreateFlow(path = '/workouts/new', catalogApi: CatalogApi = mockCatalogApi) {
+  const { api } = await import('../../api/http')
+  vi.mocked(api.get).mockResolvedValue({ data: { id: workoutId, title: 'Тест плана', complexes: [] } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/workouts/new" element={<WorkoutCreatePage />} />
-          <Route path="/exercises" element={<ExerciseCatalog api={api} />} />
+          <Route path="/workouts/new" element={<WorkoutCreatePage createApi={{ createOwnWorkout }} />} />
+          <Route path="/exercises" element={<ExerciseCatalog api={catalogApi} />} />
           <Route path="/round" element={<RoundRoute />} />
+          <Route path="/workouts/:workoutId" element={<WorkoutsPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -44,7 +59,7 @@ async function selectFormat(user: ReturnType<typeof userEvent.setup>, label: str
 
 it('сквозной: WOD AMRAP → раунд → возврат → Сохранить активна', async () => {
   const user = userEvent.setup()
-  renderCreateFlow()
+  await renderCreateFlow()
 
   await user.type(screen.getByLabelText('Название'), 'Тест плана')
   await selectFormat(user, 'Формат: WOD', 'AMRAP')
@@ -65,7 +80,32 @@ it('сквозной: WOD AMRAP → раунд → возврат → Сохра
   const save = screen.getByRole('button', { name: 'Сохранить' })
   expect(save).toBeEnabled()
   await user.click(save)
-  expect(await screen.findByText(/готовы к отправке/i)).toBeInTheDocument()
+  expect(await screen.findByText(/тренировка создана/i)).toBeInTheDocument()
+  expect(createOwnWorkout).toHaveBeenCalledTimes(1)
+  expect(await screen.findByRole('heading', { name: 'Тест плана' })).toBeInTheDocument()
+})
+
+it('показывает ошибки полей с бэка без сброса черновика', async () => {
+  const user = userEvent.setup()
+  const { CreateWorkoutError } = await import('./createWorkoutTypes')
+  createOwnWorkout.mockRejectedValueOnce(new CreateWorkoutError(400, 'Некорректные данные', 'VALIDATION_ERROR', [{
+    field: 'stages[0].timeLimitSeconds',
+    code: 'REQUIRED_PARAMETER',
+    message: 'Нужна длительность',
+  }]))
+  await renderCreateFlow()
+
+  await selectFormat(user, 'Формат: WOD', 'AMRAP')
+  const wod = screen.getByRole('region', { name: /WOD/i })
+  await user.click(within(wod).getByRole('button', { name: 'Собрать раунд' }))
+  await user.click(screen.getByRole('button', { name: 'Выбрать Берпи' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+
+  await user.type(screen.getByLabelText('Название'), 'Сохранить после ошибки')
+  await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+  expect(await screen.findByText(/WOD: длительность/i)).toBeInTheDocument()
+  expect(screen.getByDisplayValue('Сохранить после ошибки')).toBeInTheDocument()
 })
 
 it('возврат из раунда не сбрасывает другой этап', async () => {
@@ -78,7 +118,7 @@ it('возврат из раунда не сбрасывает другой эт
     round: [{ key: 'w', exerciseId: 'plank', parameters: {} }],
   })
 
-  renderCreateFlow()
+  await renderCreateFlow()
 
   expect(screen.getByText('Планка')).toBeInTheDocument()
 
@@ -91,7 +131,6 @@ it('возврат из раунда не сбрасывает другой эт
   expect(within(screen.getByRole('region', { name: 'Разминка' })).getByText('Планка')).toBeInTheDocument()
   expect(getWorkoutDraft().stages[0].round[0].exerciseId).toBe('plank')
 })
-
 it('возвращает в форму два вхождения упражнения API с названиями и разными параметрами в DTO', async () => {
   const user = userEvent.setup()
   const exercise: Exercise = {
@@ -102,7 +141,7 @@ it('возвращает в форму два вхождения упражне�
       { id: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', name: 'Вес', metricCode: 'weightKg', valueType: 'DECIMAL', unit: 'кг' },
     ],
   }
-  renderCreateFlow('/workouts/new', { ...mockCatalogApi, search: async () => [exercise] })
+  await renderCreateFlow('/workouts/new', { ...mockCatalogApi, search: async () => [exercise] })
   await selectFormat(user, 'Формат: WOD', 'AMRAP')
   await user.click(within(screen.getByRole('region', { name: /WOD/i })).getByRole('button', { name: 'Собрать раунд' }))
   await user.click(await screen.findByRole('button', { name: 'Выбрать Упражнение из API' }))
@@ -125,4 +164,12 @@ it('возвращает в форму два вхождения упражне�
     { exerciseId: exercise.id, repetitions: 8, weightKg: 20 },
     { exerciseId: exercise.id, repetitions: 12, weightKg: 30 },
   ])
+  await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+  expect(createOwnWorkout).toHaveBeenCalledWith(expect.objectContaining({
+    stages: [expect.objectContaining({ rounds: [{ repeatCount: 1, exercises: [
+      { exerciseId: exercise.id, repetitions: 8, weightKg: 20 },
+      { exerciseId: exercise.id, repetitions: 12, weightKg: 30 },
+    ] }] })],
+  }))
+  expect(await screen.findByRole('heading', { name: 'Тест плана' })).toBeInTheDocument()
 })

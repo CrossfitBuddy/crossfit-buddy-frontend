@@ -7,6 +7,7 @@ import { authApi, AuthError, authErrorMessage, isUnauthorized } from '../../feat
 
 import type { AuthApi } from '../../features/auth/authApi'
 import { resetSelection } from '../../features/exercises/selection'
+import { resetWorkoutDraft } from '../../features/workouts/workoutDraft'
 import { clearSession, readSession, writeSession } from './sessionStorage'
 
 export function AuthProvider({ children, api = authApi }: { children: ReactNode; api?: AuthApi }) {
@@ -24,6 +25,10 @@ export function AuthProvider({ children, api = authApi }: { children: ReactNode;
 
   const saveSession = useCallback((next: AuthSession) => {
     writeSession(next)
+    if (currentSession.current?.user.id !== next.user.id) {
+      resetSelection()
+      resetWorkoutDraft()
+    }
     currentSession.current = next
     queryClient.clear()
     setSession(next)
@@ -37,6 +42,7 @@ export function AuthProvider({ children, api = authApi }: { children: ReactNode;
 
     clearSession()
     resetSelection()
+    resetWorkoutDraft()
     queryClient.clear()
     setSession(null)
     setSessionError(null)
