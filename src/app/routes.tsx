@@ -11,6 +11,8 @@ import { PlaceholderPage } from '../pages/PlaceholderPage'
 import { ProfilePage } from '../pages/ProfilePage'
 import { useAuth } from './auth/useAuth'
 import { WorkoutsPage } from '../features/workouts/WorkoutsPage'
+import { SubscriptionsPage } from '../features/subscriptions/SubscriptionsPage'
+import { subscriptionsPreviewEnabled } from '../features/subscriptions/subscriptionsPreview'
 import type { UserRole } from './auth/types'
 
 export type AppRoute = {
@@ -34,7 +36,10 @@ export const appRoutes: AppRoute[] = [
   { path: '/workouts', title: 'Тренировки', roles: ['ATHLETE', 'TRAINER'], element: <WorkoutsPage />, icon: Dumbbell },
   { path: '/workouts/:workoutId', title: 'Тренировка', roles: allRoles, element: <WorkoutsPage /> },
   { path: '/history', title: 'История', roles: ['ATHLETE'], element: <PlaceholderPage title="История" />, icon: History },
-  { path: '/athletes', title: 'Атлеты', roles: ['TRAINER'], element: <PlaceholderPage title="Атлеты" />, icon: Users },
+  { path: '/athletes', title: 'Атлеты', roles: ['TRAINER'], element: subscriptionsPreviewEnabled ? <SubscriptionsPage /> : <PlaceholderPage title="Атлеты" />, icon: Users },
+  ...(subscriptionsPreviewEnabled ? [
+    { path: '/trainers', title: 'Тренеры', roles: ['ATHLETE'] as UserRole[], element: <SubscriptionsPage /> },
+  ] : []),
   { path: '/exercises', title: 'Упражнения', roles: allRoles, element: <ExercisesEntry />, icon: ListChecks },
   { path: '/exercises/new', title: 'Новое упражнение', roles: ['ADMIN'], element: <ExerciseEditorPage /> },
   { path: '/exercises/:id/edit', title: 'Редактирование упражнения', roles: ['ADMIN'], element: <ExerciseEditorPage /> },
