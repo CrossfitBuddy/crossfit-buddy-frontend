@@ -40,6 +40,8 @@ export type WorkoutDetails = {
   durationSeconds: number | null
   stages: WorkoutStage[]
   materials: WorkoutMaterial[]
+  type?: 'OWN' | 'ASSIGNED' | 'SHARED' | null
+  actions?: { canEdit: boolean; canDelete: boolean }
 }
 
 export type WorkoutCardApi = {

@@ -45,6 +45,9 @@ const workoutSchema = z.object({
   id: z.string(),
   title: optionalText,
   description: optionalText,
+  type: z.enum(['OWN', 'ASSIGNED', 'SHARED']).nullish().catch(null),
+  actions: z.object({ canEdit: z.boolean(), canDelete: z.boolean() })
+    .catch({ canEdit: false, canDelete: false }),
   durationSec: optionalNumber,
   complexes: z.array(complexSchema),
   materials: z.array(materialSchema).nullish().transform((materials) => materials ?? []),
@@ -81,6 +84,8 @@ export function getWorkoutErrorKind(error: unknown): WorkoutErrorKind {
 export const workoutCardApi: WorkoutCardApi = {
   async getWorkout(id, signal) {
     const { data } = await api.get<unknown>(`/v1/workouts/${encodeURIComponent(id)}`, { signal })
-    return parseWorkout(data)
+    const workout = parseWorkout(data)
+    if (workout.id !== id) throw new Error('Сервер вернул карточку другой тренировки')
+    return workout
   },
 }

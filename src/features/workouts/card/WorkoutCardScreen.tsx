@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Spin } from 'antd'
 import { useEffect } from 'react'
 import { WorkoutCard } from './WorkoutCard'
+import { WorkoutActions } from './WorkoutActions'
+import type { DeleteWorkoutApi } from '../deleteWorkoutApi'
 import { getWorkoutErrorKind, workoutCardApi } from './workoutCardApi'
 import type { WorkoutCardApi } from './types'
 
@@ -10,9 +12,12 @@ type WorkoutCardScreenProps = {
   accountKey: string
   onSessionExpired: () => void
   api?: WorkoutCardApi
+  deleteApi?: DeleteWorkoutApi
+  onEdit?: () => void
+  onDeleted?: () => void
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = workoutCardApi }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = workoutCardApi, deleteApi, onEdit, onDeleted }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -57,5 +62,10 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = work
     )
   }
 
-  return <WorkoutCard workout={workout.data} />
+  return <>
+    <WorkoutCard workout={workout.data} />
+    <WorkoutActions key={`${accountKey}:${id}`} workout={workout.data} accountKey={accountKey}
+      onEdit={onEdit} onDeleted={onDeleted} onSessionExpired={onSessionExpired}
+      onRefresh={() => workout.refetch()} api={deleteApi} disabled={workout.isFetching} />
+  </>
 }

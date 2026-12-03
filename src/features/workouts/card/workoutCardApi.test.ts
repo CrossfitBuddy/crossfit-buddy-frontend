@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { parseWorkout } from './workoutCardApi'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { api } from '../../../api/http'
+import { parseWorkout, workoutCardApi } from './workoutCardApi'
+
+afterEach(() => vi.restoreAllMocks())
 
 const exercise = { id: 'e1', position: 1, name: 'Приседания', repetitions: 10 }
 
@@ -44,5 +47,22 @@ describe('parseWorkout', () => {
     expect(() => parseWorkout({ title: 'Без id' })).toThrow('Сервер вернул некорректную карточку тренировки')
     expect(() => parseWorkout({ id: 'w1', title: 'Т', stages: [] })).toThrow()
     expect(() => parseWorkout({ id: 'w1', title: 'Т', complexes: [{ id: 's1', workoutStage: { name: 'AMRAP' } }] })).toThrow()
+  })
+
+  it('сохраняет серверные права и настоящий тип общей тренировки', () => {
+    expect(parseWorkout({ id: 'w1', type: 'SHARED', complexes: [], actions: { canEdit: true, canDelete: true } }))
+      .toMatchObject({ type: 'SHARED', actions: { canEdit: true, canDelete: true } })
+  })
+
+  it.each([undefined, null, {}, { canEdit: 'true', canDelete: true }])('без достоверных прав оставляет только просмотр: %j', (actions) => {
+    expect(parseWorkout({ id: 'w1', type: 'OWN', status: 'READY', complexes: [], actions }).actions)
+      .toEqual({ canEdit: false, canDelete: false })
+  })
+
+  it('не использует действия из карточки с чужим id в ответе сервера', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: {
+      id: 'other', type: 'OWN', complexes: [], actions: { canEdit: true, canDelete: true },
+    } })
+    await expect(workoutCardApi.getWorkout('requested')).rejects.toThrow('другой тренировки')
   })
 })
