@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { message } from 'antd'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ownWorkoutFixture, ownWorkoutId, workoutExerciseId, workoutOwnerId } from '../test/ownWorkoutFixture'
 import { RoundRoute } from '../features/exercises/RoundRoute'
@@ -18,9 +18,10 @@ import { WorkoutEditPage } from './WorkoutEditPage'
 const fetchOwnWorkout = vi.fn<(id: string) => Promise<WorkoutDraft>>()
 const updateOwnWorkout = vi.fn()
 const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }))
-afterEach(async () => {
-  await act(async () => message.destroy())
-})
+vi.mock('antd', async (importOriginal) => ({
+  ...await importOriginal<typeof import('antd')>(),
+  message: { success: vi.fn(), error: vi.fn() },
+}))
 vi.mock('../app/auth/useAuth', () => ({
   useAuth: () => ({ signOut, user: { id: '1c2a36f8-07dc-49fc-bc9f-b450537f4453' }, activeRole: 'ATHLETE' }),
 }))
@@ -44,6 +45,7 @@ beforeEach(() => {
   resetSelection()
   fetchOwnWorkout.mockReset().mockResolvedValue(draft())
   updateOwnWorkout.mockReset().mockResolvedValue({ id: ownWorkoutId })
+  vi.mocked(message.error).mockClear()
   signOut.mockReset()
 })
 
@@ -153,7 +155,7 @@ it('ошибка явной перезагрузки не уничтожает �
   await screen.findByText('Загрузить актуальные данные')
   fetchOwnWorkout.mockRejectedValueOnce(new Error('Network error'))
   await user.click(screen.getByRole('button', { name: 'Загрузить актуальные данные' }))
-  expect(await screen.findByText(/Не удалось загрузить актуальные данные/)).toBeInTheDocument()
+  expect(message.error).toHaveBeenCalledWith('Не удалось загрузить актуальные данные. Ваши правки сохранены в форме.')
   expect(screen.getByDisplayValue('Мои правки')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Сохранить/ })).toBeDisabled()
 })
