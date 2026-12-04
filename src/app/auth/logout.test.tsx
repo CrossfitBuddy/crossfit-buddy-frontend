@@ -19,7 +19,7 @@ import { initialProfile } from '../../features/profile/mockProfileApi'
 import type { AuthSession } from './types'
 
 const initial: AuthSession = { accessToken: 'old-token', tokenType: 'Bearer', expiresAt: '2099-01-01T00:00:00Z', user: { id: 'test-account', email: 'ivan@example.com', displayName: 'Иван Петров', roles: ['ATHLETE', 'TRAINER'], activeRole: 'TRAINER' } }
-const api = { account: async () => initial.user, switchRole: async () => initial, login: async (email: string) => ({ ...initial, user: { ...initial.user, email, roles: ['ATHLETE' as const], activeRole: 'ATHLETE' as const } }) }
+const api = { account: async () => initial.user, addSecondRole: async () => initial.user, switchRole: async () => initial, login: async (email: string) => ({ ...initial, user: { ...initial.user, email, roles: ['ATHLETE' as const], activeRole: 'ATHLETE' as const } }) }
 
 function BackButton() {
   const navigate = useNavigate()

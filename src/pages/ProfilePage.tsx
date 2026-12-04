@@ -7,7 +7,7 @@ import { useAuth } from '../app/auth/useAuth'
 import { readSession } from '../app/auth/sessionStorage'
 
 export function ProfilePage() {
-  const { user, activeRole, switchRole, signOut, updateCurrentUser } = useAuth()
+  const { user, activeRole, switchRole, addSecondRole, signOut, updateCurrentUser } = useAuth()
   const navigate = useNavigate()
   const api = useMemo(() => createProfileApi(() => readSession()?.accessToken ?? null, user?.id), [user?.id])
   const avatarApi = useMemo(() => createAvatarApi(() => readSession()?.accessToken ?? null), [])
@@ -20,6 +20,7 @@ export function ProfilePage() {
     accountId={user.id}
     activeRole={activeRole}
     roles={user.roles}
+    onAddSecondRole={addSecondRole}
     onRoleChange={async (role) => {
       const changed = await switchRole(role)
       if (changed) navigate('/', { replace: true })

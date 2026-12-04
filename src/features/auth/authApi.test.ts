@@ -34,6 +34,16 @@ describe('Контракт входа', () => {
     await authApi.switchRole('TRAINER', 'old-token')
     expect(transport.patch).toHaveBeenCalledWith('/v1/auth/active-role', { role: 'TRAINER' }, { headers: { Authorization: 'Bearer old-token' } })
   })
+  it('добавляет вторую роль без тела запроса и принимает аккаунт без нового токена', async () => {
+    const user = { ...response.user, roles: ['ATHLETE', 'TRAINER'] }
+    transport.post.mockResolvedValue({ data: user })
+    await expect(authApi.addSecondRole('old-token')).resolves.toEqual(user)
+    expect(transport.post).toHaveBeenCalledExactlyOnceWith('/v1/auth/me/roles', undefined, { headers: { Authorization: 'Bearer old-token' } })
+  })
+  it('отклоняет некорректный аккаунт после добавления роли', async () => {
+    transport.post.mockResolvedValue({ data: { ...response.user, roles: [] } })
+    await expect(authApi.addSecondRole('old-token')).rejects.toThrow('INVALID_RESPONSE')
+  })
 })
 describe('Клиентские проверки', () => {
   it.each(['Aa1!aaa', 'A1!' + 'a'.repeat(28), '12345678901234', 'OnlyLettersHere', 'Password123', 'Password123 '])('отклоняет слабый пароль %s', (password) => {
@@ -51,6 +61,8 @@ it.each(['UNAUTHORIZED', 'UNKNOWN_AUTH_ERROR'])('сохраняет HTTP 401 с 
   const error = { isAxiosError: true, response: { status: 401, data: { code } } }
   transport.get.mockRejectedValue(error)
   transport.patch.mockRejectedValue(error)
+  transport.post.mockRejectedValue(error)
   await expect(authApi.account('invalid-token')).rejects.toMatchObject({ status: 401, code })
   await expect(authApi.switchRole('TRAINER', 'invalid-token')).rejects.toMatchObject({ status: 401, code })
+  await expect(authApi.addSecondRole('invalid-token')).rejects.toMatchObject({ status: 401, code })
 })

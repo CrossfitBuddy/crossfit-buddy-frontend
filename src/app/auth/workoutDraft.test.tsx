@@ -14,7 +14,7 @@ const first: AuthSession = {
   user: { id: 'first', email: 'first@example.com', displayName: 'Первый', roles: ['ATHLETE'], activeRole: 'ATHLETE' },
 }
 const second: AuthSession = { ...first, accessToken: 'test-token-second', user: { ...first.user, id: 'second', email: 'second@example.com' } }
-const api = { account: async () => first.user, login: async () => second, switchRole: async () => second }
+const api = { account: async () => first.user, login: async () => second, switchRole: async () => second, addSecondRole: async () => first.user }
 
 function SessionControls() {
   const { user, signOut, signIn } = useAuth()

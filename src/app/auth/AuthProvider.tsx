@@ -106,6 +106,33 @@ export function AuthProvider({ children, api = authApi }: { children: ReactNode;
     }
   }, [api, session, saveSession, signOut])
 
+  const addSecondRole = useCallback(async () => {
+    const current = currentSession.current
+    if (!current || switchingRef.current || current.user.roles.length !== 1 || current.user.roles.includes('ADMIN')) return false
+    const currentGeneration = generation.current
+    switchingRef.current = true
+    setSwitching(true)
+    try {
+      const user = await api.addSecondRole(current.accessToken)
+      if (currentGeneration !== generation.current) return false
+      if (user.id !== current.user.id || user.activeRole !== current.user.activeRole
+        || !user.roles.includes('ATHLETE') || !user.roles.includes('TRAINER') || user.roles.includes('ADMIN')) {
+        throw new AuthError('INVALID_RESPONSE')
+      }
+      saveSession({ ...current, user })
+      return true
+    } catch (error) {
+      if (currentGeneration !== generation.current) return false
+      if (isUnauthorized(error) || (error instanceof AuthError && error.code === 'ACCOUNT_DISABLED')) signOut()
+      throw error
+    } finally {
+      if (currentGeneration === generation.current) {
+        switchingRef.current = false
+        setSwitching(false)
+      }
+    }
+  }, [api, saveSession, signOut])
+
   const updateCurrentUser = useCallback((user: Pick<User, 'id' | 'email' | 'displayName'>) => {
     const current = currentSession.current
     if (!current || current.user.id !== user.id) return false
@@ -122,8 +149,8 @@ export function AuthProvider({ children, api = authApi }: { children: ReactNode;
     restoring,
     sessionError,
     retrySession: () => { setRestoring(true); setSessionError(null); setRestoreAttempt((value) => value + 1) },
-    signIn, signOut, switchRole, updateCurrentUser,
-  }), [session, switching, restoring, sessionError, signIn, signOut, switchRole, updateCurrentUser])
+    signIn, signOut, switchRole, addSecondRole, updateCurrentUser,
+  }), [session, switching, restoring, sessionError, signIn, signOut, switchRole, addSecondRole, updateCurrentUser])
 
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
