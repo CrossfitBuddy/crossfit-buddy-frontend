@@ -37,6 +37,7 @@ function setup({ api: overrides, recovery, entry = '/login' }: { api?: Partial<A
   const api = {
     login: vi.fn().mockResolvedValue(structuredClone(session)),
     account: vi.fn().mockResolvedValue(structuredClone(session.user)),
+    addSecondRole: vi.fn().mockResolvedValue(structuredClone(session.user)),
     switchRole: vi.fn().mockResolvedValue({ ...session, accessToken: 'trainer-token', user: { ...session.user, activeRole: 'TRAINER' } }),
     ...overrides,
   } as AuthApi

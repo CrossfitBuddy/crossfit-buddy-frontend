@@ -35,6 +35,7 @@ function setup() {
   const auth = {
     login: vi.fn().mockResolvedValue(session),
     account: vi.fn().mockResolvedValue(session.user),
+    addSecondRole: vi.fn().mockResolvedValue(session.user),
     switchRole: vi.fn().mockResolvedValue({ ...session, accessToken: 'trainer-token', user: { ...session.user, activeRole: 'TRAINER' } }),
   }
   render(<QueryClientProvider client={client}><AuthProvider api={auth}><MemoryRouter initialEntries={['/profile']}><App /><Store /></MemoryRouter></AuthProvider></QueryClientProvider>)

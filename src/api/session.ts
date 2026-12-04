@@ -44,3 +44,8 @@ export async function getAccount(accessToken: string): Promise<AccountResponse> 
   const { data } = await api.get<AccountResponse>('/v1/auth/me', { headers: { Authorization: 'Bearer ' + accessToken } })
   return data
 }
+
+export async function addSecondRole(accessToken: string): Promise<AccountResponse> {
+  const { data } = await api.post<AccountResponse>('/v1/auth/me/roles', undefined, { headers: { Authorization: 'Bearer ' + accessToken } })
+  return data
+}
