@@ -1,3 +1,4 @@
+import { canAthleteEditWorkout } from './canEditWorkout'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Spin } from 'antd'
 import { useEffect } from 'react'
@@ -9,10 +10,11 @@ type WorkoutCardScreenProps = {
   id: string
   accountKey: string
   onSessionExpired: () => void
+  onEdit?: () => void
   api?: WorkoutCardApi
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = workoutCardApi }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, api = workoutCardApi }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -57,5 +59,9 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = work
     )
   }
 
-  return <WorkoutCard workout={workout.data} />
+  const canEdit = onEdit && canAthleteEditWorkout(workout.data)
+  return <>
+    <WorkoutCard workout={workout.data} />
+    {canEdit && <Button block disabled={workout.isFetching} onClick={onEdit}>Редактировать</Button>}
+  </>
 }

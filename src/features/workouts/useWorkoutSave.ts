@@ -1,5 +1,5 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react'
-import { getWorkoutDraft, resetWorkoutDraft, type WorkoutDraft } from './workoutDraft'
+import { getWorkoutDraft, discardWorkoutDraft, type WorkoutDraft } from './workoutDraft'
 
 type SaveHandlers = {
   onSuccess: (id: string) => void
@@ -30,8 +30,8 @@ export function useWorkoutSave(draft: WorkoutDraft, handlers: SaveHandlers) {
       const id = await persist()
       if (getWorkoutDraft() === draft) {
         forms.get(draft)?.onSuccess(id)
-        resetWorkoutDraft()
       }
+      discardWorkoutDraft(draft)
     } catch (error) {
       if (getWorkoutDraft() === draft) forms.get(draft)?.onError(error, stageIds)
     } finally {
