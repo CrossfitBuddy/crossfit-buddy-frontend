@@ -33,7 +33,7 @@ function ExercisesEntry() {
 export const appRoutes: AppRoute[] = [
   { path: '/', title: 'Главная', roles: allRoles, element: <DashboardPage />, icon: House },
   { path: '/workouts', title: 'Тренировки', roles: ['ATHLETE', 'TRAINER'], element: <WorkoutsPage />, icon: Dumbbell },
-  { path: '/workouts/new', title: 'Новая тренировка', roles: ['ATHLETE', 'TRAINER'], element: <WorkoutCreatePage /> },
+  { path: '/workouts/new', title: 'Новая тренировка', roles: ['ATHLETE'], element: <WorkoutCreatePage /> },
   { path: '/workouts/:workoutId', title: 'Тренировка', roles: allRoles, element: <WorkoutsPage /> },
   { path: '/history', title: 'История', roles: ['ATHLETE'], element: <PlaceholderPage title="История" />, icon: History },
   { path: '/athletes', title: 'Атлеты', roles: ['TRAINER'], element: <PlaceholderPage title="Атлеты" />, icon: Users },

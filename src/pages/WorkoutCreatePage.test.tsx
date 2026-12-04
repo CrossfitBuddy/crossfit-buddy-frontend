@@ -1,17 +1,24 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { patchWorkoutDraft, patchWorkoutStage, resetWorkoutDraft } from '../features/workouts/workoutDraft'
 import { WorkoutCreatePage } from './WorkoutCreatePage'
+
+vi.mock('../app/auth/useAuth', () => ({
+  useAuth: () => ({ signOut: vi.fn(), user: { id: 'athlete' }, activeRole: 'ATHLETE' }),
+}))
 
 beforeEach(() => resetWorkoutDraft())
 
 it('кнопка сохранения неактивна до заполнения WOD', () => {
   render(
+    <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter>
       <WorkoutCreatePage />
-    </MemoryRouter>,
+    </MemoryRouter>
+    </QueryClientProvider>,
   )
   expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled()
   expect(screen.getByText(/этап WOD/i)).toBeInTheDocument()
@@ -24,7 +31,7 @@ it('показывает ошибку дробного числа раундов
     format: 'FOR_TIME', params: { targetRounds: 5 },
     round: [{ key: '1', exerciseId: '60fdbba6-0f4a-4dda-9332-f10a5e35ea55', parameters: {} }],
   })
-  render(<MemoryRouter><WorkoutCreatePage /></MemoryRouter>)
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><WorkoutCreatePage /></MemoryRouter></QueryClientProvider>)
   const save = screen.getByRole('button', { name: 'Сохранить' })
   expect(save).toBeEnabled()
 
