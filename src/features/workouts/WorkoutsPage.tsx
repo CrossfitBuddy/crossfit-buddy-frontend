@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button } from 'antd'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { startNewWorkoutDraft } from './workoutDraft'
 import { getApiErrorStatus } from '../../api/session'
 import { useAuth } from '../../app/auth/useAuth'
@@ -130,6 +130,7 @@ export function WorkoutsPage() {
   const { workoutId } = useParams()
   const { user, activeRole, signOut } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const canCreate = !workoutId && activeRole === 'ATHLETE'
 
   const startCreate = () => {
@@ -151,11 +152,13 @@ export function WorkoutsPage() {
             </Link>
             {user && activeRole && (
               <WorkoutCardScreen id={workoutId} accountKey={`${user.id}:${activeRole}`} onSessionExpired={signOut}
-                onEdit={activeRole === 'ATHLETE' ? () => navigate(`/workouts/${workoutId}/edit`) : undefined} />
+                onEdit={activeRole === 'ATHLETE' ? () => navigate(`/workouts/${workoutId}/edit`) : undefined}
+                onDeleted={() => navigate('/workouts', { replace: true, state: { workoutDeleted: true } })} />
             )}
           </>
         ) : (
           <>
+            {location.state?.workoutDeleted ? <p role="status">Тренировка удалена</p> : null}
             {canCreate ? (
               <Button type="primary" block size="large" onClick={startCreate}>
                 Создать тренировку

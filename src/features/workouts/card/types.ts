@@ -42,7 +42,7 @@ export type WorkoutDetails = {
   materials: WorkoutMaterial[]
   type?: 'OWN' | 'ASSIGNED' | 'SHARED' | null
   status?: string | null
-  actions?: { canEdit: boolean }
+  actions?: { canEdit: boolean; canDelete: boolean }
 }
 
 export type WorkoutCardApi = {

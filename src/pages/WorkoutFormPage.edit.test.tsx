@@ -13,6 +13,11 @@ const workoutId = '3fa85f64-5717-4562-b3fc-2c963f66afa6'
 const updateOwnWorkout = vi.fn()
 const onReloadFromServer = vi.fn()
 
+vi.mock('antd', async (importOriginal) => ({
+  ...await importOriginal<typeof import('antd')>(),
+  message: { error: vi.fn() },
+}))
+
 vi.mock('../app/auth/useAuth', () => ({
   useAuth: () => ({ signOut: vi.fn(), user: { id: 'a' }, activeRole: 'ATHLETE' }),
 }))
