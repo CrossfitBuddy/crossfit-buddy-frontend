@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { clearRoundFlow } from './roundFlow'
 import type { RoundExercise } from '../exercises/selection'
+import { cloneEquipmentValues } from '../exercises/equipmentValues'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
 
 export const WORKOUT_STAGE_TITLES = ['Разминка', 'Сила и навык', 'WOD', 'Заминка'] as const
@@ -110,10 +111,13 @@ export const replaceWorkoutDraft = (next: WorkoutDraft, source: string | null = 
       round: stage.round.map((item) => ({
         ...item,
         parameters: item.parameters ? { ...item.parameters } : {},
+        ...(item.equipmentValues ? { equipmentValues: cloneEquipmentValues(item.equipmentValues) } : {}),
       })),
       additionalRounds: stage.additionalRounds?.map((round) => ({
         ...round,
-        round: round.round.map((item) => ({ ...item, parameters: { ...item.parameters } })),
+        round: round.round.map((item) => ({ ...item, parameters: { ...item.parameters },
+          ...(item.equipmentValues ? { equipmentValues: cloneEquipmentValues(item.equipmentValues) } : {}),
+        })),
       })),
     })),
   })

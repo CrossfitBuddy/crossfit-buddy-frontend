@@ -1,5 +1,6 @@
 import type { ExerciseParameter } from './catalog'
 import type { RoundExercise } from './selection'
+import { toEquipmentRequest } from './equipmentValues'
 
 export type WorkoutMetricField = 'repetitions' | 'weightKg' | 'durationSeconds' | 'distanceMeters' | 'heightCm'
 export type WorkoutMetricValues = Partial<Record<WorkoutMetricField, number>>
@@ -64,5 +65,6 @@ export function roundMetricValues(item: RoundExercise): WorkoutMetricValues {
 export const toWorkoutExerciseRequest = (item: RoundExercise) => ({
   exerciseId: item.exerciseId,
   ...roundMetricValues(item),
+  ...(item.equipmentValues !== undefined ? { equipmentValueDTO: toEquipmentRequest(item.equipmentValues) } : {}),
   ...(item.notes !== undefined ? { notes: item.notes } : {}),
 })

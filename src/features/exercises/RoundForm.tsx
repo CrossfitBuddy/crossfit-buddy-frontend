@@ -5,6 +5,8 @@ import { exercises } from './catalog'
 import { metricField, metricParameterError, metricParameterKey, metricParameterValue, roundMetricValues } from './metricParameters'
 import { Illustration } from './Illustration'
 import { removeRoundExercise, resetSelection, updateRoundParameter, useSelection, type RoundExercise } from './selection'
+import { RoundEquipmentFields } from './RoundEquipmentFields'
+import { cloneEquipmentValues, toEquipmentRequest } from './equipmentValues'
 
 type RoundFormProps = {
   onConfirm?: (round: RoundExercise[]) => void
@@ -20,13 +22,13 @@ export function RoundForm({ onConfirm }: RoundFormProps) {
   })
   const editing = items.find((item) => item.key === editingKey)
   const hasInvalidParameters = items.some(item => {
-    try { roundMetricValues(item); return false } catch { return true }
+    try { roundMetricValues(item); toEquipmentRequest(item.equipmentValues); return false } catch { return true }
   })
   const closeSettings = () => setEditingKey(null)
 
   const confirmRound = () => {
     if (!onConfirm || !items.length || hasInvalidParameters) return
-    onConfirm(items.map(item => ({ ...item, parameters: roundMetricValues(item) })))
+    onConfirm(items.map(item => ({ ...item, parameters: roundMetricValues(item), equipmentValues: cloneEquipmentValues(item.equipmentValues) })))
     resetSelection()
   }
 
@@ -81,6 +83,7 @@ export function RoundForm({ onConfirm }: RoundFormProps) {
           footer={<Button type="primary" onClick={closeSettings}>Закрыть</Button>}
         >
           <div className="space-y-4">
+            <RoundEquipmentFields item={editing} />
             {!editing.exercise.parameters?.length && <p>Для этого упражнения нет параметров.</p>}
             {editing.exercise.parameters?.map((parameter) => {
               const error = metricParameterError(editing, parameter)

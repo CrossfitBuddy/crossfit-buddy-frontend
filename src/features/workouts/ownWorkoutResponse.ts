@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { formatTypes } from '../formats/types'
 import type { RoundExercise } from '../exercises/selection'
+import { equipmentValuesSchema } from '../exercises/equipmentValues'
 import { createEmptyWorkoutDraft, type WorkoutDraft } from './workoutDraft'
 
 const workoutExerciseSchema = z.object({
@@ -11,6 +12,7 @@ const workoutExerciseSchema = z.object({
   durationSeconds: z.number().int().positive().nullish(),
   heightCm: z.number().int().positive().nullish(),
   notes: z.string().nullish(),
+  equipmentValueDTO: equipmentValuesSchema.nullish(),
 }).strict()
 
 const workoutExerciseEnvelopeSchema = z.union([
@@ -64,11 +66,12 @@ export const mapOwnWorkoutResponseToDraft = (response: OwnWorkoutResponse): Work
       round: [...workoutRound.exercises]
         .sort((left, right) => ('position' in left ? left.position ?? 0 : 0) - ('position' in right ? right.position ?? 0 : 0))
         .map((entry, index): RoundExercise => {
-          const { exerciseId, notes, ...metrics } = 'parameters' in entry ? entry.parameters : entry
+          const { exerciseId, notes, equipmentValueDTO, ...metrics } = 'parameters' in entry ? entry.parameters : entry
           return {
             key: String(index + 1), exerciseId,
             parameters: Object.fromEntries(Object.entries(metrics).filter((entry): entry is [string, number] => typeof entry[1] === 'number')),
             ...(notes !== undefined ? { notes } : {}),
+            ...(equipmentValueDTO != null ? { equipmentValues: equipmentValueDTO } : {}),
           }
         })
     }))

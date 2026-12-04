@@ -3,6 +3,9 @@ import { api } from '../../api/http'
 import { ownWorkoutFixture, ownWorkoutId, workoutExerciseId, workoutOwnerId } from '../../test/ownWorkoutFixture'
 import { catalogApi } from '../exercises/catalogApi'
 import { fetchOwnWorkoutApi } from './fetchOwnWorkoutApi'
+import { equipmentDefinitions, kettlebellSelection } from '../../test/equipmentFixture'
+import { toEquipmentRequest } from '../exercises/equipmentValues'
+import { buildOwnWorkoutRequest } from './buildOwnWorkoutRequest'
 
 vi.mock('../../api/http', () => ({ api: { get: vi.fn() } }))
 vi.mock('../exercises/catalogApi', () => ({ catalogApi: { getExercise: vi.fn() } }))
@@ -14,6 +17,24 @@ beforeEach(() => {
     id: workoutExerciseId, name: 'Упражнение из API', category: 'Силовые', equipment: '', description: '',
     parameters: [{ id: 'repetitions', metricCode: 'repetitions', name: 'Повторения', valueType: 'INTEGER', unit: 'раз' }],
   })
+})
+
+it('восстанавливает инвентарь каждого повторного упражнения и отправляет его обратно без потери значений', async () => {
+  const response = ownWorkoutFixture()
+  const [first, second] = response.stages[0].rounds[0].exercises
+  if (!('parameters' in first) || !('parameters' in second)) throw new Error('Expected fixture envelopes')
+  first.parameters.equipmentValueDTO = toEquipmentRequest([kettlebellSelection(16.5)])
+  second.parameters.equipmentValueDTO = toEquipmentRequest([kettlebellSelection(24)])
+  vi.mocked(api.get).mockResolvedValue({ data: response })
+  vi.mocked(catalogApi.getExercise).mockResolvedValue({
+    id: workoutExerciseId, name: 'Упражнение из API', category: 'Силовые', equipment: 'Гиря', description: '', equipmentDetails: equipmentDefinitions,
+  })
+  const draft = await fetchOwnWorkoutApi.fetchOwnWorkout(ownWorkoutId, undefined, workoutOwnerId)
+  const round = draft.stages[2].round
+  expect(round.map(item => item.equipmentValues![0].propertyValues[0].value)).toEqual([24, 16.5])
+  expect(round[0].equipmentValues![0].definition?.parameters[0].unit).toBe('кг')
+  const saved = buildOwnWorkoutRequest(draft)!.stages[0].rounds[0].exercises
+  expect(saved.map(item => item.equipmentValueDTO![0].propertyValues[0].value)).toEqual([24, 16.5])
 })
 
 it('один раз загружает метаданные повторного упражнения и сохраняет каждое вхождение', async () => {
