@@ -1,6 +1,6 @@
 import { toWorkoutExerciseRequest } from '../exercises/metricParameters'
 import type { OwnWorkoutRequest, WorkoutStageRequest } from './ownWorkoutTypes'
-import type { WorkoutDraft, WorkoutStageDraft } from './workoutDraft'
+import { getStageRounds, type WorkoutDraft, type WorkoutStageDraft } from './workoutDraft'
 import { findCatalogItem } from './workoutFormatCatalog'
 import { areStageParamsValid } from './workoutStageParams'
 
@@ -37,7 +37,12 @@ const mapStage = (stage: WorkoutStageDraft): WorkoutStageRequest | null => {
     workoutStageId: stage.workoutStageId,
     format: stage.format,
     ...stageTimingFields(stage.format, stage.params),
-    rounds: [{ repeatCount: 1, exercises: stage.round.map(toWorkoutExerciseRequest) }],
+    rounds: getStageRounds(stage).map((round) => {
+      if (!Number.isInteger(round.repeatCount) || round.repeatCount < 1 || round.repeatCount > 2147483647 || !round.round.length) {
+        throw new Error('Проверьте раунды этапа')
+      }
+      return { repeatCount: round.repeatCount, exercises: round.round.map(toWorkoutExerciseRequest) }
+    }),
   }
 }
 
@@ -66,6 +71,7 @@ export const buildOwnWorkoutRequest = (draft: WorkoutDraft): OwnWorkoutRequest |
   return {
     name: name || null,
     description: description || null,
+    ...(draft.coach !== undefined ? { coach: draft.coach } : {}),
     datetime: draft.datetime,
     durationSeconds,
     stages,

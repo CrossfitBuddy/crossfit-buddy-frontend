@@ -10,6 +10,7 @@ export type SelectedExercise = {
 
 export type RoundExercise = SelectedExercise & {
   parameters: Record<string, number>
+  notes?: string | null
 }
 
 type SelectionState = {

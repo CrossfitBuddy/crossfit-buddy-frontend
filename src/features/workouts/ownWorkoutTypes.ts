@@ -8,6 +8,7 @@ export type WorkoutFormatType = FormatType
 export type OwnWorkoutRequest = {
   name?: string | null
   description?: string | null
+  coach?: string | null
   datetime: string
   durationSeconds?: number | null
   stages: WorkoutStageRequest[]
@@ -29,4 +30,5 @@ export type WorkoutRoundRequest = {
 
 export type WorkoutExerciseRequest = {
   exerciseId: string
+  notes?: string | null
 } & WorkoutMetricValues
