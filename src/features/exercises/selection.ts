@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Exercise } from './catalog'
 import { resetCatalogSearch } from './catalogSearch'
+import { cloneEquipmentValues, type EquipmentSelection } from './equipmentValues'
 
 export type SelectedExercise = {
   key: string
@@ -11,6 +12,7 @@ export type SelectedExercise = {
 export type RoundExercise = SelectedExercise & {
   parameters: Record<string, number>
   notes?: string | null
+  equipmentValues?: EquipmentSelection[]
 }
 
 type SelectionState = {
@@ -43,7 +45,9 @@ export const resetSelection = () => {
 export const loadRoundIntoSelection = (round: RoundExercise[]) => {
   const maxKey = round.reduce((max, item) => Math.max(max, Number(item.key) || 0), 0)
   nextKey = maxKey + 1
-  emit({ pending: [], round: round.map((item) => ({ ...item, parameters: { ...item.parameters } })) })
+  emit({ pending: [], round: round.map((item) => ({ ...item, parameters: { ...item.parameters },
+    ...(item.equipmentValues ? { equipmentValues: cloneEquipmentValues(item.equipmentValues) } : {}),
+  })) })
 }
 
 export const addExercise = (exercise: string | Exercise) => {
@@ -95,3 +99,18 @@ export const updateRoundParameter = (key: string, parameterId: string, value: nu
 }
 
 export const useSelection = () => useSyncExternalStore(subscribe, getSelection, getSelection)
+
+export const updateRoundEquipment = (key: string, equipmentValues: EquipmentSelection[]) => {
+  emit({ ...state, round: state.round.map(item => item.key === key ? { ...item, equipmentValues: cloneEquipmentValues(equipmentValues) } : item) })
+}
+
+export const updateRoundEquipmentProperty = (key: string, equipmentId: string, propertyId: string, value: number | null) => {
+  const item = state.round.find(entry => entry.key === key)
+  if (!item) return
+  updateRoundEquipment(key, (item.equipmentValues ?? []).map(equipment => {
+    if (equipment.equipmentId !== equipmentId) return equipment
+    const propertyValues = equipment.propertyValues.filter(property => property.propertyId !== propertyId)
+    if (value !== null) propertyValues.push({ propertyId, value })
+    return { ...equipment, propertyValues }
+  }))
+}
