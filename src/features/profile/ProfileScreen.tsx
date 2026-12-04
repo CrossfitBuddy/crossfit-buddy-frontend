@@ -10,6 +10,7 @@ import { ProfileError } from './profileApi'
 import { roleLabels, toUpdateRequest } from './profileValues'
 import type { ProfileFormValues } from './profileValues'
 import type { ProfileApi, ProfileResponse, ProfileRole } from './types'
+import { AuthError, authErrorMessage } from '../auth/authApi'
 
 type Props = {
   api: Pick<ProfileApi, 'getProfile' | 'updateProfile'> & Partial<Pick<ProfileApi, 'switchRole'>>
@@ -18,13 +19,14 @@ type Props = {
   activeRole?: ProfileRole
   roles?: ProfileRole[]
   onRoleChange?: (role: ProfileRole) => Promise<boolean>
+  onAddSecondRole?: () => Promise<boolean>
   onSaved?: (profile: ProfileResponse) => boolean
   onSessionExpired?: () => void
   onSignOut?: () => void
 }
-const message = (error: unknown, fallback: string) => error instanceof ProfileError ? error.message : fallback
+const message = (error: unknown, fallback: string) => error instanceof ProfileError ? error.message : error instanceof AuthError ? authErrorMessage(error) : fallback
 
-export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, onRoleChange, onSaved, onSessionExpired, onSignOut }: Props) {
+export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, onRoleChange, onAddSecondRole, onSaved, onSessionExpired, onSignOut }: Props) {
   const client = useQueryClient()
   const [avatarBusy, setAvatarBusy] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -57,8 +59,18 @@ export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, on
     onSettled: () => { busy.current = false },
   })
   const profile = query.data ? { ...query.data, activeRole: activeRole ?? query.data.activeRole, roles: roles ?? query.data.roles } : undefined
-  const saving = save.isPending || role.isPending
-  const error = save.error ?? role.error
+  const secondRole = useMutation({
+    mutationFn: async () => {
+      if (!onAddSecondRole) throw new Error('Добавление роли недоступно')
+      return onAddSecondRole()
+    },
+    onSettled: () => { busy.current = false },
+  })
+  const roleToAdd = profile?.roles.length === 1
+    ? profile.roles[0] === 'ATHLETE' ? 'TRAINER' : profile.roles[0] === 'TRAINER' ? 'ATHLETE' : null
+    : null
+  const saving = save.isPending || role.isPending || secondRole.isPending
+  const error = save.error ?? role.error ?? secondRole.error
   const unauthorized = [query.error, error].some((value) => value instanceof ProfileError && value.status === 401)
 
   useEffect(() => { window.scrollTo(0, 0) }, [editing])
@@ -74,7 +86,16 @@ export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, on
     busy.current = true
     setSaved(false)
     save.reset()
+    secondRole.reset()
     role.mutate(value)
+  }
+  const addSecondRole = () => {
+    if (!roleToAdd || busy.current || editing || avatarBusy) return
+    busy.current = true
+    setSaved(false)
+    save.reset()
+    role.reset()
+    secondRole.mutate()
   }
   const refresh = async () => {
     if (busy.current) return
@@ -85,6 +106,7 @@ export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, on
       setSaved(false)
       save.reset()
       role.reset()
+      secondRole.reset()
     }
     busy.current = false
   }
@@ -106,14 +128,18 @@ export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, on
       {!editing && <div className="mb-8 flex flex-col items-center">
         <ProfileAvatar profile={profile} api={avatarApi} controls onBusyChange={setAvatarBusy} onSessionExpired={onSessionExpired} />
         <h2 className="mt-4 max-w-full break-words text-center text-2xl font-bold">{[profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Пользователь'}</h2>
-        {!profile.roles.includes('ADMIN') && profile.roles.includes('ATHLETE') && profile.roles.includes('TRAINER') ? <Select<ProfileRole> aria-label="Активная роль" className="mt-3 !w-40" options={profile.roles.map((value) => ({ value, label: roleLabels[value] }))} value={profile.activeRole} onChange={switchRole} disabled={avatarBusy || role.isPending || query.isFetching} loading={role.isPending} /> : <p className="mt-3 rounded-full bg-[#20321b] px-5 py-1 text-sm font-bold text-lime-400">{roleLabels[profile.activeRole]}</p>}
+        {!profile.roles.includes('ADMIN') && profile.roles.includes('ATHLETE') && profile.roles.includes('TRAINER') ? <Select<ProfileRole> aria-label="Активная роль" className="mt-3 !w-40" options={profile.roles.map((value) => ({ value, label: roleLabels[value] }))} value={profile.activeRole} onChange={switchRole} disabled={avatarBusy || saving || query.isFetching} loading={role.isPending} /> : <p className="mt-3 rounded-full bg-[#20321b] px-5 py-1 text-sm font-bold text-lime-400">{roleLabels[profile.activeRole]}</p>}
+        {roleToAdd && onAddSecondRole && <Button ghost block className="mt-4" loading={secondRole.isPending} disabled={avatarBusy || saving || query.isFetching} onClick={addSecondRole}>
+          {roleToAdd === 'TRAINER' ? 'Добавить роль тренера' : 'Добавить роль атлета'}
+        </Button>}
 
         {role.isPending && <p role="status" className="mt-2 text-sm text-stone-400">Переключение роли…</p>}
       </div>}
       {saved && <div role="status" className="mb-5"><Alert type="success" showIcon title="Изменения сохранены" /></div>}
+      {secondRole.isSuccess && secondRole.data && <div role="status" className="mb-5"><Alert type="success" showIcon title="Роль добавлена" /></div>}
       {storeWarning && <div role="alert" className="mb-5"><Alert type="warning" showIcon title={storeWarning} /></div>}
       {error && <div role="alert" className="mb-5">
-        <Alert type="error" showIcon title={save.isError ? 'Не удалось сохранить изменения' : 'Не удалось переключить роль'} description={message(error, save.isError ? 'Данные остались в форме. Попробуйте сохранить ещё раз.' : 'Попробуйте выбрать роль ещё раз.')} />
+        <Alert type="error" showIcon title={save.isError ? 'Не удалось сохранить изменения' : secondRole.isError ? 'Не удалось добавить роль' : 'Не удалось переключить роль'} description={message(error, save.isError ? 'Данные остались в форме. Попробуйте сохранить ещё раз.' : 'Попробуйте ещё раз.')} />
         {error instanceof ProfileError && error.status === 409 && <Button ghost block className="mt-4" loading={query.isFetching} onClick={() => void refresh()}>Загрузить заново и сбросить правки</Button>}
       </div>}
       {editing ? <ProfileForm
@@ -126,7 +152,7 @@ export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, on
         onCancel={() => { setEditing(false); save.reset() }}
       /> : <>
         <ProfileDetails profile={profile} />
-        <Button type="primary" block size="large" className="mt-8" disabled={avatarBusy || role.isPending || query.isFetching} onClick={() => { save.reset(); role.reset(); setSaved(false); setStoreWarning(''); setEditing(true) }}>Редактировать профиль</Button>
+        <Button type="primary" block size="large" className="mt-8" disabled={avatarBusy || saving || query.isFetching} onClick={() => { save.reset(); role.reset(); secondRole.reset(); setSaved(false); setStoreWarning(''); setEditing(true) }}>Редактировать профиль</Button>
         <Button ghost block size="large" className="mt-3" loading={query.isFetching} disabled={saving || avatarBusy} onClick={() => void refresh()}>Обновить данные</Button>
         {onSignOut && <Button type="link" block className="mt-3 !text-stone-300" disabled={save.isPending || avatarBusy} onClick={onSignOut}>Выйти</Button>}
 

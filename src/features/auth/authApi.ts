@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { getAccount, login, switchActiveRole } from '../../api/session'
+import { addSecondRole, getAccount, login, switchActiveRole } from '../../api/session'
 import type { AuthSession, User, UserRole } from '../../app/auth/types'
 
 export class AuthError extends Error {
@@ -64,6 +64,11 @@ export const authApi = {
   },
   async switchRole(role: UserRole, accessToken: string) {
     return sessionResponse(await request(() => switchActiveRole(role, accessToken)))
+  },
+  async addSecondRole(accessToken: string) {
+    const user = await request<unknown>(() => addSecondRole(accessToken))
+    if (!isUser(user)) throw new AuthError('INVALID_RESPONSE')
+    return user
   },
 }
 
