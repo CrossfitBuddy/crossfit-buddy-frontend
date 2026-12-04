@@ -1,5 +1,6 @@
 import { exerciseParams, formatDuration, isSafeUrl, stageParams } from './workoutCardFormat'
 import type { WorkoutDetails } from './types'
+import { WorkoutEquipmentDetails } from './WorkoutEquipmentDetails'
 
 const formatNames: Record<string, string> = {
   EMOM: 'EMOM',
@@ -61,6 +62,7 @@ export function WorkoutCard({ workout }: { workout: WorkoutDetails }) {
                         <p className="font-semibold">{index + 1}. {exercise.name}</p>
                         {exerciseParams(exercise).length > 0 && <p className="text-sm text-stone-600">{exerciseParams(exercise).join(' · ')}</p>}
                         {exercise.notes && <p className="text-sm italic text-stone-500">{exercise.notes}</p>}
+                        {Boolean(exercise.equipmentValues?.length) && <WorkoutEquipmentDetails exerciseId={exercise.id} values={exercise.equipmentValues!} />}
                       </li>
                     ))}
                   </ol>

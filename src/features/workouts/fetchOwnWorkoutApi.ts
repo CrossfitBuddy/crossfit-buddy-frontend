@@ -1,6 +1,7 @@
 import { api } from '../../api/http'
 import { getApiErrorStatus } from '../../api/session'
 import { catalogApi } from '../exercises/catalogApi'
+import { restoreEquipmentValues } from '../exercises/equipmentValues'
 import { CreateWorkoutError } from './createWorkoutTypes'
 import { mapOwnWorkoutResponseToDraft, ownWorkoutResponseSchema } from './ownWorkoutResponse'
 import { getStageRounds, type WorkoutDraft } from './workoutDraft'
@@ -29,7 +30,9 @@ export const fetchOwnWorkoutApi: FetchOwnWorkoutApi = {
         const hydrate = (items: typeof stage.round) => items.map((item) => {
           const exercise = byId.get(item.exerciseId)
           if (!exercise) throw new Error('Упражнение не найдено')
-          return { ...item, exercise }
+          return { ...item, exercise,
+            ...(item.equipmentValues ? { equipmentValues: restoreEquipmentValues(item.equipmentValues, exercise.equipmentDetails ?? []) } : {}),
+          }
         })
         stage.round = hydrate(stage.round)
         stage.additionalRounds = stage.additionalRounds?.map((round) => ({ ...round, round: hydrate(round.round) }))

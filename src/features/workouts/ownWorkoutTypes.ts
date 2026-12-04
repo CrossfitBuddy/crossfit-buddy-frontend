@@ -2,6 +2,7 @@
 
 import type { FormatType } from '../formats/types'
 import type { WorkoutMetricValues } from '../exercises/metricParameters'
+import type { EquipmentValueDTO } from '../exercises/equipmentValues'
 
 export type WorkoutFormatType = FormatType
 
@@ -31,4 +32,5 @@ export type WorkoutRoundRequest = {
 export type WorkoutExerciseRequest = {
   exerciseId: string
   notes?: string | null
+  equipmentValueDTO?: EquipmentValueDTO[]
 } & WorkoutMetricValues
