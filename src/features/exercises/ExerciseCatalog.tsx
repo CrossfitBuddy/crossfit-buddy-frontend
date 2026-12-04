@@ -6,8 +6,8 @@ import { catalogApi, type CatalogApi, type CatalogOption } from './catalogApi'
 import { updateCatalogSearch, useCatalogSearch } from './catalogSearch'
 import { CatalogVideo } from './CatalogVideo'
 import { Illustration } from './Illustration'
-import { getActiveStageIndex, rememberWorkoutCreateScrollStage } from '../workouts/roundFlow'
-import { addExercise, confirmSelection, movePending, removeLastPending, removePendingAt, useSelection } from './selection'
+import { clearRoundFlow, getActiveStageIndex, getWorkoutFormReturnPath, rememberWorkoutCreateScrollStage } from '../workouts/roundFlow'
+import { addExercise, confirmSelection, movePending, removeLastPending, removePendingAt, resetSelection, useSelection } from './selection'
 
 const withSelected = (options: CatalogOption[] = [], value: string) =>
   value === 'all' || options.some(item => item.value === value) ? options : [...options, { value, label: value }]
@@ -58,7 +58,9 @@ export function ExerciseCatalog({ api = catalogApi }: { api?: CatalogApi }) {
               onClick={() => {
                 const stageIndex = getActiveStageIndex()
                 if (stageIndex !== null) rememberWorkoutCreateScrollStage(stageIndex)
-                navigate('/workouts/new', stageIndex !== null ? { state: { scrollToStage: stageIndex } } : undefined)
+                clearRoundFlow()
+                resetSelection()
+                navigate(getWorkoutFormReturnPath(), stageIndex !== null ? { state: { scrollToStage: stageIndex } } : undefined)
               }}
             >
               К форме

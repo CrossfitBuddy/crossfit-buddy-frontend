@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Spin } from 'antd'
 import { useEffect } from 'react'
+import { getApiErrorStatus } from '../../../api/session'
+import { fetchWorkoutEditResponse } from '../fetchOwnWorkoutApi'
+import { canAthleteEditWorkout } from './canEditWorkout'
 import { WorkoutCard } from './WorkoutCard'
 import { getWorkoutErrorKind, workoutCardApi } from './workoutCardApi'
 import type { WorkoutCardApi } from './types'
@@ -9,10 +12,11 @@ type WorkoutCardScreenProps = {
   id: string
   accountKey: string
   onSessionExpired: () => void
+  onEdit?: () => void
   api?: WorkoutCardApi
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = workoutCardApi }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, api = workoutCardApi }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -20,10 +24,28 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = work
     gcTime: 0,
   })
   const kind = getWorkoutErrorKind(workout.error)
+  const permission = onEdit && workout.isSuccess ? canAthleteEditWorkout(workout.data) : false
+  const checkOwner = permission === null
+  const access = useQuery({
+    queryKey: ['workout-edit-access', accountKey, id],
+    enabled: checkOwner,
+    queryFn: async ({ signal }) => {
+      try {
+        await fetchWorkoutEditResponse(id, signal)
+        return true
+      } catch (error) {
+        if ([403, 404, 409].includes(getApiErrorStatus(error) ?? 0)) return false
+        throw error
+      }
+    },
+    retry: false,
+    gcTime: 0,
+  })
+  const accessError = checkOwner && access.isError ? getWorkoutErrorKind(access.error) : null
 
   useEffect(() => {
-    if (kind === 'unauthorized') onSessionExpired()
-  }, [kind, onSessionExpired])
+    if (kind === 'unauthorized' || accessError === 'unauthorized') onSessionExpired()
+  }, [kind, accessError, onSessionExpired])
 
   if (workout.isPending) {
     return (
@@ -57,5 +79,12 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = work
     )
   }
 
-  return <WorkoutCard workout={workout.data} />
+  const canEdit = permission ?? (access.isSuccess && !access.isFetching && access.data)
+  return <>
+    <WorkoutCard workout={workout.data} />
+    {accessError === 'unknown' && (
+      <Button block loading={access.isFetching} onClick={() => void access.refetch()}>Повторить проверку доступа к редактированию</Button>
+    )}
+    {canEdit && <Button block disabled={workout.isFetching} onClick={onEdit}>Редактировать</Button>}
+  </>
 }

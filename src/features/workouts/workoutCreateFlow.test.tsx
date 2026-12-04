@@ -108,6 +108,22 @@ it('показывает ошибки полей с бэка без сброса
   expect(screen.getByDisplayValue('Сохранить после ошибки')).toBeInTheDocument()
 })
 
+it('не добавляет пустой раунд при возврате из каталога без подтверждения', async () => {
+  const user = userEvent.setup()
+  patchWorkoutStage(2, {
+    format: 'AMRAP', params: { duration: 12 },
+    round: [{ key: '1', exerciseId: 'burpee', parameters: {} }], roundRepeatCount: 3,
+  })
+  await renderCreateFlow()
+  await user.click(screen.getByRole('button', { name: 'Добавить раунд' }))
+  await user.click(await screen.findByRole('button', { name: 'К форме' }))
+  expect(screen.queryByText('Раунд 2')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Сохранить' })).toBeEnabled()
+  expect(buildOwnWorkoutRequest(getWorkoutDraft())?.stages[0].rounds).toEqual([
+    { repeatCount: 3, exercises: [{ exerciseId: 'burpee', metricValues: [], equipmentValues: [] }] },
+  ])
+})
+
 it('возврат из раунда не сбрасывает другой этап', async () => {
   const user = userEvent.setup()
   const amrap = findCatalogItem('AMRAP')!
@@ -161,15 +177,42 @@ it('возвращает в форму два вхождения упражне�
   expect(wod.getAllByText(exercise.name)).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Сохранить' })).toBeEnabled()
   expect(buildOwnWorkoutRequest(getWorkoutDraft())?.stages[0].rounds[0].exercises).toEqual([
-    { exerciseId: exercise.id, repetitions: 8, weightKg: 20 },
-    { exerciseId: exercise.id, repetitions: 12, weightKg: 30 },
+    { exerciseId: exercise.id, repetitions: 8, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 20 }] },
+    { exerciseId: exercise.id, repetitions: 12, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 30 }] },
   ])
   await user.click(screen.getByRole('button', { name: 'Сохранить' }))
   expect(createOwnWorkout).toHaveBeenCalledWith(expect.objectContaining({
     stages: [expect.objectContaining({ rounds: [{ repeatCount: 1, exercises: [
-      { exerciseId: exercise.id, repetitions: 8, weightKg: 20 },
-      { exerciseId: exercise.id, repetitions: 12, weightKg: 30 },
+      { exerciseId: exercise.id, repetitions: 8, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 20 }] },
+      { exerciseId: exercise.id, repetitions: 12, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 30 }] },
     ] }] })],
   }))
   expect(await screen.findByRole('heading', { name: 'Тест плана' })).toBeInTheDocument()
+})
+
+
+it('добавляет второй раунд через общий редактор и отправляет оба раунда раздельно', async () => {
+  const user = userEvent.setup()
+  await renderCreateFlow()
+  await selectFormat(user, 'Формат: WOD', 'AMRAP')
+  await user.click(within(screen.getByRole('region', { name: /WOD/ })).getByRole('button', { name: 'Собрать раунд' }))
+  await user.click(await screen.findByRole('button', { name: 'Выбрать Берпи' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(within(screen.getByRole('region', { name: /WOD/ })).getByRole('button', { name: 'Добавить раунд' }))
+  await user.click(await screen.findByRole('button', { name: 'Выбрать Приседания' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  const wod = within(screen.getByRole('region', { name: /WOD/ }))
+  expect(wod.getByText('Берпи')).toBeInTheDocument()
+  expect(wod.getByText('Приседания')).toBeInTheDocument()
+  const repeats = wod.getByRole('spinbutton', { name: 'Повторений раунда 2' })
+  await user.clear(repeats)
+  await user.type(repeats, '3')
+  await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+  await screen.findByRole('heading', { name: 'Тест плана' })
+  expect(createOwnWorkout.mock.calls[0][0].stages[0].rounds).toEqual([
+    { repeatCount: 1, exercises: [{ exerciseId: 'burpee', equipmentValues: [], metricValues: [] }] },
+    { repeatCount: 3, exercises: [{ exerciseId: 'squat', equipmentValues: [], metricValues: [] }] },
+  ])
 })
