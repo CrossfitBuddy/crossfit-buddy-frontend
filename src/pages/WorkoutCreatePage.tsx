@@ -1,8 +1,20 @@
-import { Button, DatePicker, Form, Input, InputNumber, message } from 'antd'
+import { useWorkoutSave } from '../features/workouts/useWorkoutSave'
+import { useQueryClient } from '@tanstack/react-query'
+import { Alert, Button, DatePicker, Form, Input, InputNumber, message } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useEffect } from 'react'
-import { buildOwnWorkoutRequest } from '../features/workouts/buildOwnWorkoutRequest'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { getApiErrorStatus } from '../api/session'
+import { useAuth } from '../app/auth/useAuth'
+import { buildOwnWorkoutRequest } from '../features/workouts/buildOwnWorkoutRequest'
+import { createOwnWorkoutApi, type CreateOwnWorkoutApi } from '../features/workouts/createOwnWorkoutApi'
+import { CreateWorkoutError } from '../features/workouts/createWorkoutTypes'
+import { getCreateWorkoutErrorMessage, getCreateWorkoutFieldErrors } from '../features/workouts/createOwnWorkoutErrors'
+import {
+  formatWorkoutFieldErrors,
+  stageIndexesFromFieldErrors,
+} from '../features/workouts/workoutFieldErrorLabels'
+import { workoutsListQueryKey } from '../features/workouts/workoutsQueryKeys'
 import { loadRoundIntoSelection } from '../features/exercises/selection'
 import { beginRoundForStage, consumeWorkoutCreateScrollStage } from '../features/workouts/roundFlow'
 import { scrollToWorkoutStage } from '../features/workouts/scrollToWorkoutStage'
@@ -27,12 +39,41 @@ type WorkoutCreateLocationState = {
   scrollToStage?: number
 }
 
-export function WorkoutCreatePage() {
+type WorkoutCreatePageProps = {
+  createApi?: CreateOwnWorkoutApi
+}
+
+export function WorkoutCreatePage({ createApi = createOwnWorkoutApi }: WorkoutCreatePageProps) {
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
+  const { signOut } = useAuth()
   const draft = useWorkoutDraft()
   const [form] = Form.useForm<HeaderFields>()
-  const canSave = canSaveWorkoutDraft(draft)
+  const [serverFieldIssues, setServerFieldIssues] = useState<string[]>([])
+  const { saving, save } = useWorkoutSave(draft, {
+    onSuccess(id) {
+      message.success('Тренировка создана')
+      navigate(`/workouts/${id}`, { replace: true })
+    },
+    onError(error, stageIds) {
+      const status = error instanceof CreateWorkoutError ? error.status : getApiErrorStatus(error)
+      if (status === 401) {
+        signOut()
+        return
+      }
+      const fieldErrors = getCreateWorkoutFieldErrors(error)
+      if (fieldErrors.length > 0) {
+        setServerFieldIssues(formatWorkoutFieldErrors(fieldErrors, stageIds))
+        const firstStage = stageIndexesFromFieldErrors(fieldErrors, stageIds)[0]
+        if (firstStage !== undefined) {
+          requestAnimationFrame(() => scrollToWorkoutStage(firstStage))
+        }
+      }
+      message.error(getCreateWorkoutErrorMessage(error))
+    },
+  })
+  const canSave = canSaveWorkoutDraft(draft) && !saving
 
   useEffect(() => {
     if (!getWorkoutDraft().datetime) {
@@ -62,6 +103,7 @@ export function WorkoutCreatePage() {
   }, [location.key, location.pathname, location.search, location.hash, location.state])
 
   const startRound = (stageIndex: number) => {
+    if (saving) return
     beginRoundForStage(stageIndex)
     loadRoundIntoSelection(getWorkoutDraft().stages[stageIndex].round)
     navigate('/exercises')
@@ -77,8 +119,8 @@ export function WorkoutCreatePage() {
     })
   }
 
-  const onSave = () => {
-    onHeaderChange()
+  const onSave = async () => {
+    if (saving) return
     const current = getWorkoutDraft()
     const result = validateWorkoutDraft(current)
     if (!result.ok) {
@@ -90,7 +132,12 @@ export function WorkoutCreatePage() {
       message.error('Не удалось собрать данные тренировки')
       return
     }
-    message.success('Данные готовы к отправке. API — в задаче CB-18982')
+    setServerFieldIssues([])
+    await save(request.stages.map((stage) => stage.workoutStageId), async () => {
+      const { id } = await createApi.createOwnWorkout(request)
+      await queryClient.invalidateQueries({ queryKey: workoutsListQueryKey })
+      return id
+    })
   }
 
   return (
@@ -101,11 +148,26 @@ export function WorkoutCreatePage() {
       </header>
 
       <div className="flex flex-col gap-5 p-6">
+        {serverFieldIssues.length > 0 ? (
+          <div role="alert">
+            <Alert
+              type="error"
+              showIcon
+              title="Исправьте данные тренировки"
+              description={(
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  {serverFieldIssues.map((line, index) => <li key={`${index}-${line}`}>{line}</li>)}
+                </ul>
+              )}
+            />
+          </div>
+        ) : null}
         <section className="workout-create-header-card" aria-labelledby="workout-header">
           <h2 id="workout-header" className="sr-only">
             Параметры тренировки
           </h2>
           <Form
+            disabled={saving}
             form={form}
             layout="vertical"
             requiredMark={false}
@@ -148,18 +210,17 @@ export function WorkoutCreatePage() {
             stage={draft.stages[stageIndex]}
             onStartRound={startRound}
             required={stageIndex === WOD_STAGE_INDEX}
+            disabled={saving}
           />
         ))}
-        <Button type="primary" block size="large" disabled={!canSave} onClick={onSave}>
+        <Button type="primary" block size="large" disabled={!canSave} loading={saving} onClick={() => void onSave()}>
           Сохранить
         </Button>
-        {!canSave ? (
+        {!canSaveWorkoutDraft(draft) && !saving ? (
           <p className="text-center text-sm text-stone-500">
             Заполните дату и этап WOD: формат, параметры и раунд
           </p>
-        ) : (
-          <p className="text-center text-sm text-stone-500">Отправка на сервер — в задаче CB-18982</p>
-        )}
+        ) : null}
       </div>
     </div>
   )
