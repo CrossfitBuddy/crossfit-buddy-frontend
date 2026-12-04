@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button } from 'antd'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { resetWorkoutDraft } from './workoutDraft'
+import { startNewWorkoutDraft } from './workoutDraft'
 import { getApiErrorStatus } from '../../api/session'
 import { useAuth } from '../../app/auth/useAuth'
 import { WorkoutCardScreen } from './card/WorkoutCardScreen'
@@ -134,7 +134,7 @@ export function WorkoutsPage() {
   const canCreate = !workoutId && activeRole === 'ATHLETE'
 
   const startCreate = () => {
-    resetWorkoutDraft()
+    startNewWorkoutDraft()
     navigate('/workouts/new')
   }
 
@@ -152,7 +152,7 @@ export function WorkoutsPage() {
             </Link>
             {user && activeRole && (
               <WorkoutCardScreen id={workoutId} accountKey={`${user.id}:${activeRole}`} onSessionExpired={signOut}
-                onEdit={() => navigate(`/workouts/${workoutId}/edit`)}
+                onEdit={activeRole === 'ATHLETE' ? () => navigate(`/workouts/${workoutId}/edit`) : undefined}
                 onDeleted={() => navigate('/workouts', { replace: true, state: { workoutDeleted: true } })} />
             )}
           </>

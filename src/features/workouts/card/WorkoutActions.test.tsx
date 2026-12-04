@@ -1,3 +1,4 @@
+import { activateWorkoutDraft, createEmptyWorkoutDraft, hasWorkoutDraft, replaceWorkoutDraft } from '../workoutDraft'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -63,6 +64,8 @@ it('отмена закрывает диалог без DELETE и без изм�
 })
 
 it('во время DELETE блокирует повтор, изменение и закрытие; успех очищает карточку/edit и обновляет список', async () => {
+  replaceWorkoutDraft(createEmptyWorkoutDraft(), 'user:ATHLETE:w1')
+  activateWorkoutDraft(null)
   let finish: () => void = () => {}
   deleteWorkout.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
   const user = userEvent.setup()
@@ -80,6 +83,7 @@ it('во время DELETE блокирует повтор, изменение �
   expect(onDeleted).toHaveBeenCalledOnce()
   expect(client.getQueryData(cardKey)).toBeUndefined()
   expect(client.getQueryData(editKey)).toBeUndefined()
+  expect(hasWorkoutDraft('user:ATHLETE:w1')).toBe(false)
   expect(client.getQueryState(listKey)?.isInvalidated).toBe(true)
 })
 

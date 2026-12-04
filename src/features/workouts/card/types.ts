@@ -41,6 +41,7 @@ export type WorkoutDetails = {
   stages: WorkoutStage[]
   materials: WorkoutMaterial[]
   type?: 'OWN' | 'ASSIGNED' | 'SHARED' | null
+  status?: string | null
   actions?: { canEdit: boolean; canDelete: boolean }
 }
 

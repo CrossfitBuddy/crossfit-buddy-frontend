@@ -130,11 +130,28 @@ it('после удаления возвращает свежий список; 
   expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
 })
 
-it('из существующей карточки открывает форму правки по серверному разрешению', async () => {
-  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', type: 'OWN', complexes: [], actions: { canEdit: true, canDelete: false } } })
+
+it.each([
+  { type: 'OWN', status: 'READY' },
+  { type: 'SHARED', status: 'DRAFT' },
+  { type: 'SHARED', status: 'READY', actions: { canEdit: true, canDelete: false } },
+])('из доступной для правки карточки открывает форму: %j', async (access) => {
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
   const user = userEvent.setup()
   renderWorkouts(`/workouts/${workout.id}`)
   await user.click(await screen.findByRole('button', { name: 'Редактировать' }))
   expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
   expect(remove).not.toHaveBeenCalled()
+})
+
+it.each([
+  { type: 'OWN', status: 'READY', actions: { canEdit: false } },
+  { type: 'OWN', status: 'COMPLETED' },
+  { type: 'SHARED', status: 'READY' },
+  { type: 'ASSIGNED', actions: { canEdit: true } },
+])('скрывает редактирование без разрешения на эту тренировку: %j', async (access) => {
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await screen.findByRole('heading', { name: 'Fran' })
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
 })

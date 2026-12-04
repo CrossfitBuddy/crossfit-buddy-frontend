@@ -12,6 +12,7 @@ import { resetSelection } from '../features/exercises/selection'
 import { CreateWorkoutError } from '../features/workouts/createWorkoutTypes'
 import { mapOwnWorkoutResponseToDraft } from '../features/workouts/ownWorkoutResponse'
 import { getWorkoutDraft, getWorkoutDraftSource, patchWorkoutDraft, resetWorkoutDraft, type WorkoutDraft } from '../features/workouts/workoutDraft'
+import { WorkoutCreatePage } from './WorkoutCreatePage'
 import { WorkoutEditPage } from './WorkoutEditPage'
 
 const fetchOwnWorkout = vi.fn<(id: string) => Promise<WorkoutDraft>>()
@@ -55,11 +56,13 @@ function renderEdit(client = new QueryClient({ defaultOptions: { queries: { retr
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/workouts/${ownWorkoutId}/edit`]}>
         <Link to="/profile">Открыть профиль</Link>
+        <Link to="/workouts/new">Новая тренировка</Link>
+        <Link to={`/workouts/${ownWorkoutId}/edit`}>Правка</Link>
         <Routes>
           <Route path="/workouts/:workoutId/edit" element={<WorkoutEditPage fetchApi={{ fetchOwnWorkout }} updateApi={{ updateOwnWorkout }} />} />
           <Route path="/exercises" element={<ExerciseCatalog api={mockCatalogApi} />} />
           <Route path="/round" element={<RoundRoute />} />
-          <Route path="/workouts/new" element={<p>Создание вместо редактирования</p>} />
+          <Route path="/workouts/new" element={<WorkoutCreatePage />} />
           <Route path="/workouts/:workoutId" element={<p>Карточка</p>} />
           <Route path="/profile" element={<h1>Профиль</h1>} />
         </Routes>
@@ -296,4 +299,19 @@ it('кнопка «К форме» в каталоге возвращает к �
   expect(screen.getByDisplayValue('Не потерять правки')).toBeInTheDocument()
   expect(fetchOwnWorkout).toHaveBeenCalledTimes(1)
   expect(updateOwnWorkout).not.toHaveBeenCalled()
+})
+
+it('переходы через меню восстанавливают отдельные черновики создания и редактирования', async () => {
+  const user = userEvent.setup()
+  patchWorkoutDraft({ name: 'Черновик создания' })
+  renderEdit()
+  const title = await screen.findByDisplayValue('Из API')
+  await user.clear(title)
+  await user.type(title, 'Черновик правки')
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  await user.click(screen.getByRole('link', { name: 'Новая тренировка' }))
+  expect(await screen.findByDisplayValue('Черновик создания')).toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  expect(await screen.findByDisplayValue('Черновик правки')).toBeInTheDocument()
+  expect(fetchOwnWorkout).toHaveBeenCalledTimes(1)
 })

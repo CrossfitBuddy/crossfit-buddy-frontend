@@ -17,7 +17,7 @@ export const fetchOwnWorkoutApi: FetchOwnWorkoutApi = {
       throw new Error('Сервер не предоставил поддерживаемые данные для редактирования тренировки.')
     }
     const workout = parsed.data
-    if (!accountId || workout.createdBy !== accountId || !['OWN', 'SHARED'].includes(workout.type ?? '') || workout.status !== 'READY') {
+    if (!accountId || workout.createdBy !== accountId || !['OWN', 'SHARED'].includes(workout.type ?? '') || (workout.status !== 'READY' && workout.status !== 'DRAFT')) {
       throw new CreateWorkoutError(403, 'Редактирование этой тренировки недоступно.')
     }
     const draft = mapOwnWorkoutResponseToDraft(workout)

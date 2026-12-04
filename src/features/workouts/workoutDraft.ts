@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { clearRoundFlow } from './roundFlow'
 import type { RoundExercise } from '../exercises/selection'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
 
@@ -50,8 +51,8 @@ export const createEmptyWorkoutDraft = (): WorkoutDraft => ({
   stages: WORKOUT_STAGE_TITLES.map((_, index) => emptyStage(index + 1)),
 })
 
-let draft: WorkoutDraft = createEmptyWorkoutDraft()
 let draftSource: string | null = null
+const drafts = new Map<string | null, WorkoutDraft>([[null, createEmptyWorkoutDraft()]])
 const listeners = new Set<() => void>()
 
 const emit = () => listeners.forEach((listener) => listener())
@@ -61,18 +62,52 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
-export const getWorkoutDraft = () => draft
+export const getWorkoutDraft = () => drafts.get(draftSource)!
 export const getWorkoutDraftSource = () => draftSource
+export const hasWorkoutDraft = (source: string) => drafts.has(source)
 
-export const resetWorkoutDraft = () => {
-  draftSource = null
-  draft = createEmptyWorkoutDraft()
+export function activateWorkoutDraft(source: string | null) {
+  if (source === draftSource || !drafts.has(source)) return
+  clearRoundFlow()
+  draftSource = source
   emit()
 }
 
+export function startNewWorkoutDraft() {
+  clearRoundFlow()
+  draftSource = null
+  drafts.set(null, createEmptyWorkoutDraft())
+  emit()
+}
+
+export function discardWorkoutDraft(saved: WorkoutDraft) {
+  for (const [source, snapshot] of drafts) {
+    if (snapshot !== saved) continue
+    if (source === null) drafts.set(null, createEmptyWorkoutDraft())
+    else drafts.delete(source)
+    if (source === draftSource) {
+      clearRoundFlow()
+      draftSource = null
+      emit()
+    }
+    return
+  }
+}
+
+export function discardWorkoutEditDraft(source: string) {
+  const snapshot = drafts.get(source)
+  if (snapshot) discardWorkoutDraft(snapshot)
+}
+
+export const resetWorkoutDraft = () => {
+  drafts.clear()
+  startNewWorkoutDraft()
+}
+
 export const replaceWorkoutDraft = (next: WorkoutDraft, source: string | null = null) => {
+  if (source !== draftSource) clearRoundFlow()
   draftSource = source
-  draft = {
+  drafts.set(source, {
     ...next,
     stages: next.stages.map((stage) => ({
       ...stage,
@@ -86,27 +121,28 @@ export const replaceWorkoutDraft = (next: WorkoutDraft, source: string | null = 
         round: round.round.map((item) => ({ ...item, parameters: { ...item.parameters } })),
       })),
     })),
-  }
+  })
   emit()
 }
 
 export const patchWorkoutDraft = (patch: Partial<Omit<WorkoutDraft, 'stages'>>) => {
-  draft = { ...draft, ...patch }
+  drafts.set(draftSource, { ...getWorkoutDraft(), ...patch })
   emit()
 }
 
 export const patchWorkoutStage = (index: number, patch: Partial<WorkoutStageDraft>) => {
-  draft = {
+  const draft = getWorkoutDraft()
+  drafts.set(draftSource, {
     ...draft,
     stages: draft.stages.map((stage, stageIndex) => (stageIndex === index ? { ...stage, ...patch } : stage)),
-  }
+  })
   emit()
 }
 
 export const setStageRound = (index: number, round: RoundExercise[], roundIndex = 0) => {
   if (roundIndex === 0) patchWorkoutStage(index, { round: [...round] })
   else patchWorkoutStage(index, {
-    additionalRounds: draft.stages[index].additionalRounds?.map((entry, entryIndex) =>
+    additionalRounds: getWorkoutDraft().stages[index].additionalRounds?.map((entry, entryIndex) =>
       entryIndex === roundIndex - 1 ? { ...entry, round: [...round] } : entry),
   })
 }

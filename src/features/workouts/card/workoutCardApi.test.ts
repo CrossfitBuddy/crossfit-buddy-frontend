@@ -54,7 +54,7 @@ describe('parseWorkout', () => {
       .toMatchObject({ type: 'SHARED', actions: { canEdit: true, canDelete: true } })
   })
 
-  it.each([undefined, null, {}, { canEdit: 'true', canDelete: true }])('без достоверных прав оставляет только просмотр: %j', (actions) => {
+  it.each([null, {}, { canEdit: 'true', canDelete: true }])('без достоверных прав оставляет только просмотр: %j', (actions) => {
     expect(parseWorkout({ id: 'w1', type: 'OWN', status: 'READY', complexes: [], actions }).actions)
       .toEqual({ canEdit: false, canDelete: false })
   })

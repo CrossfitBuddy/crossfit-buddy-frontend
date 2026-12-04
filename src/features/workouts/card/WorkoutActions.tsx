@@ -1,3 +1,5 @@
+import { canAthleteEditWorkout } from './canEditWorkout'
+import { discardWorkoutEditDraft } from '../workoutDraft'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Modal } from 'antd'
 import { useEffect, useRef, useState } from 'react'
@@ -32,7 +34,7 @@ export function WorkoutActions({ workout, accountKey, onEdit, onDeleted, onSessi
   }, [])
 
   const mutableType = workout.type === 'OWN' || workout.type === 'SHARED'
-  const canEdit = !disabled && !removed && mutableType && workout.actions?.canEdit && onEdit
+  const canEdit = !disabled && !removed && onEdit && canAthleteEditWorkout(workout)
   const canDelete = !disabled && !removed && mutableType && workout.actions?.canDelete && onDeleted
   const shared = workout.type === 'SHARED' || sharedConfirmationRequired
 
@@ -43,6 +45,7 @@ export function WorkoutActions({ workout, accountKey, onEdit, onDeleted, onSessi
     setError('')
     try {
       await api.deleteWorkout(workout.id, shared)
+      discardWorkoutEditDraft(`${accountKey}:${workout.id}`)
       const cardKey = ['workout-card', accountKey, workout.id]
       const editKey = ['workout-edit', workout.id]
       await Promise.all([

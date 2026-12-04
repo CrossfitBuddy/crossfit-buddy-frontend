@@ -27,15 +27,15 @@ it('один раз загружает метаданные повторного
 
 it.each([
   { type: 'ASSIGNED' }, { type: 'SHARED', createdBy: 'fa15ca7b-8f36-4f3e-b71b-3370c790be26' },
-  { status: 'IN_PROGRESS' }, { status: 'COMPLETED' }, { status: 'DRAFT' }, { createdBy: undefined },
+  { status: 'IN_PROGRESS' }, { status: 'COMPLETED' }, { status: 'CANCELLED' }, { status: undefined }, { createdBy: undefined },
 ])('не открывает форму без подтверждённых данных владельца и запланированного состояния: %j', async (patch) => {
   vi.mocked(api.get).mockResolvedValue({ data: { ...ownWorkoutFixture(), ...patch } })
   await expect(fetchOwnWorkoutApi.fetchOwnWorkout(ownWorkoutId, undefined, workoutOwnerId)).rejects.toMatchObject({ status: 403 })
   expect(catalogApi.getExercise).not.toHaveBeenCalled()
 })
 
-it('разрешает владельцу shared-тренировки загрузить данные', async () => {
-  vi.mocked(api.get).mockResolvedValue({ data: { ...ownWorkoutFixture(), type: 'SHARED' } })
+it.each(['DRAFT', 'READY'])('разрешает владельцу shared-тренировки в статусе %s загрузить данные', async (status) => {
+  vi.mocked(api.get).mockResolvedValue({ data: { ...ownWorkoutFixture(), type: 'SHARED', status } })
   await expect(fetchOwnWorkoutApi.fetchOwnWorkout(ownWorkoutId, undefined, workoutOwnerId)).resolves.toMatchObject({ name: 'Из API' })
 })
 
