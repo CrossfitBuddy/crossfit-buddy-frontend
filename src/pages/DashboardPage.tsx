@@ -1,7 +1,7 @@
 import { Button } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../app/auth/useAuth'
-import { resetWorkoutDraft } from '../features/workouts/workoutDraft'
+import { startNewWorkoutDraft } from '../features/workouts/workoutDraft'
 
 const getGreeting = (hour: number) => {
   if (hour < 6) return 'Доброй ночи'
@@ -15,7 +15,7 @@ export function DashboardPage() {
   const navigate = useNavigate()
 
   const startCreate = () => {
-    resetWorkoutDraft()
+    startNewWorkoutDraft()
     navigate('/workouts/new')
   }
 
