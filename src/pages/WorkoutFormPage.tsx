@@ -28,7 +28,7 @@ import {
   getWorkoutDraft,
   getStageRounds,
   patchWorkoutDraft,
-  resetWorkoutDraft,
+  discardWorkoutDraft,
   useWorkoutDraft,
 } from '../features/workouts/workoutDraft'
 
@@ -277,7 +277,7 @@ export function WorkoutFormPage({
           <Link className="text-center text-sm font-bold text-lime-800" to={cancelTo} aria-disabled={saving || reloading}
             onClick={(event) => {
               if (saving || reloading) event.preventDefault()
-              else resetWorkoutDraft()
+              else discardWorkoutDraft(draft)
             }}>Отменить</Link>
         ) : null}
         {!canSaveWorkoutDraft(draft) && !saving ? (

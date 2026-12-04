@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Spin, message } from 'antd'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getApiErrorStatus } from '../api/session'
 import { useAuth } from '../app/auth/useAuth'
 import { CreateWorkoutError } from '../features/workouts/createWorkoutTypes'
 import { fetchOwnWorkoutApi, type FetchOwnWorkoutApi } from '../features/workouts/fetchOwnWorkoutApi'
-import { getWorkoutDraft, getWorkoutDraftSource, replaceWorkoutDraft, useWorkoutDraft } from '../features/workouts/workoutDraft'
+import { activateWorkoutDraft, hasWorkoutDraft, getWorkoutDraft, getWorkoutDraftSource, replaceWorkoutDraft, useWorkoutDraft } from '../features/workouts/workoutDraft'
 import { updateOwnWorkoutApi, type UpdateOwnWorkoutApi } from '../features/workouts/updateOwnWorkoutApi'
 import { WorkoutFormPage } from './WorkoutFormPage'
 
@@ -22,6 +22,7 @@ export function WorkoutEditPage({ fetchApi = fetchOwnWorkoutApi, updateApi = upd
   const accountKey = `${user?.id}:${activeRole}`
   const sourceKey = `${accountKey}:${id}`
   useWorkoutDraft()
+  useLayoutEffect(() => { activateWorkoutDraft(sourceKey) }, [sourceKey])
   const loaded = getWorkoutDraftSource() === sourceKey
   const initializedSource = useRef<string | null>(loaded ? sourceKey : null)
   const [formVersion, setFormVersion] = useState(0)
@@ -33,7 +34,7 @@ export function WorkoutEditPage({ fetchApi = fetchOwnWorkoutApi, updateApi = upd
   const workout = useQuery({
     queryKey: ['workout-edit', id, accountKey],
     queryFn: ({ signal }) => fetchApi.fetchOwnWorkout(id, signal, user?.id),
-    enabled: Boolean(id && user) && !loaded,
+    enabled: Boolean(id && user) && !hasWorkoutDraft(sourceKey),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
