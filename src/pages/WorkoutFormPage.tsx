@@ -1,3 +1,4 @@
+import { useWorkoutSave } from '../features/workouts/useWorkoutSave'
 import { useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, DatePicker, Form, Input, InputNumber, message } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
@@ -68,11 +69,32 @@ export function WorkoutFormPage({
   const draft = useWorkoutDraft()
   const [form] = Form.useForm<HeaderFields>()
   const [serverFieldIssues, setServerFieldIssues] = useState<string[]>([])
-  const [saving, setSaving] = useState(false)
-  const savingRef = useRef(false)
   const mounted = useRef(false)
   const [staleOnServer, setStaleOnServer] = useState(false)
   const [reloading, setReloading] = useState(false)
+  const { saving, save } = useWorkoutSave(draft, {
+    onSuccess(id) {
+      message.success(mode === 'edit' ? 'Тренировка обновлена' : 'Тренировка создана')
+      navigate(`/workouts/${id}`, { replace: true })
+    },
+    onError(error, stageIds) {
+      const status = error instanceof CreateWorkoutError ? error.status : getApiErrorStatus(error)
+      if (status === 401) {
+        signOut()
+        return
+      }
+      if (mode === 'edit' && [403, 404, 409].includes(status ?? 0)) setStaleOnServer(true)
+      const fieldErrors = getCreateWorkoutFieldErrors(error)
+      if (fieldErrors.length > 0) {
+        setServerFieldIssues(formatWorkoutFieldErrors(fieldErrors, stageIds))
+        const firstStage = stageIndexesFromFieldErrors(fieldErrors, stageIds)[0]
+        if (firstStage !== undefined) {
+          requestAnimationFrame(() => scrollToWorkoutStage(firstStage))
+        }
+      }
+      message.error(getCreateWorkoutErrorMessage(error))
+    },
+  })
   const canSave = canSaveWorkoutDraft(draft) && !saving && !reloading && !staleOnServer
 
   useEffect(() => {
@@ -112,7 +134,7 @@ export function WorkoutFormPage({
   }, [location.key, location.pathname, location.search, location.hash, location.state])
 
   const startRound = (stageIndex: number, roundIndex = 0) => {
-    if (savingRef.current || reloading) return
+    if (saving || reloading) return
     const round = getStageRounds(getWorkoutDraft().stages[stageIndex])[roundIndex]
     if (!round) return
     beginRoundForStage(stageIndex, roundIndex)
@@ -131,8 +153,7 @@ export function WorkoutFormPage({
   }
 
   const onSave = async () => {
-    if (savingRef.current || reloading || staleOnServer) return
-    onHeaderChange()
+    if (saving || reloading || staleOnServer) return
     const current = getWorkoutDraft()
     const result = validateWorkoutDraft(current)
     if (!result.ok) {
@@ -145,51 +166,19 @@ export function WorkoutFormPage({
       return
     }
     setServerFieldIssues([])
-    savingRef.current = true
-    setSaving(true)
-    try {
+    await save(request.stages.map((stage) => stage.workoutStageId), async () => {
       if (mode === 'edit') {
         if (!workoutId) throw new Error('Не удалось определить тренировку')
         await updateApi.updateOwnWorkout(workoutId, request)
         await queryClient.invalidateQueries({ queryKey: workoutsListQueryKey })
         await queryClient.invalidateQueries({ queryKey: ['workout-card', `${user?.id}:${activeRole}`, workoutId] })
         await queryClient.invalidateQueries({ queryKey: ['workout-edit', workoutId] })
-        const unchanged = getWorkoutDraft() === current
-        if (unchanged) resetWorkoutDraft()
-        if (!mounted.current || !unchanged) return
-        message.success('Тренировка обновлена')
-        navigate(`/workouts/${workoutId}`, { replace: true })
-        return
+        return workoutId
       }
       const { id } = await createApi.createOwnWorkout(request)
       await queryClient.invalidateQueries({ queryKey: workoutsListQueryKey })
-      const unchanged = getWorkoutDraft() === current
-      if (unchanged) resetWorkoutDraft()
-      if (!mounted.current || !unchanged) return
-      message.success('Тренировка создана')
-      navigate(`/workouts/${id}`, { replace: true })
-    } catch (error) {
-      if (!mounted.current || getWorkoutDraft() !== current) return
-      const status = error instanceof CreateWorkoutError ? error.status : getApiErrorStatus(error)
-      if (status === 401) {
-        signOut()
-        return
-      }
-      if (mode === 'edit' && [403, 404, 409].includes(status ?? 0)) setStaleOnServer(true)
-      const fieldErrors = getCreateWorkoutFieldErrors(error)
-      if (fieldErrors.length > 0) {
-        const stageIds = request.stages.map((stage) => stage.workoutStageId)
-        setServerFieldIssues(formatWorkoutFieldErrors(fieldErrors, stageIds))
-        const firstStage = stageIndexesFromFieldErrors(fieldErrors, stageIds)[0]
-        if (firstStage !== undefined) {
-          requestAnimationFrame(() => scrollToWorkoutStage(firstStage))
-        }
-      }
-      message.error(getCreateWorkoutErrorMessage(error))
-    } finally {
-      savingRef.current = false
-      if (mounted.current) setSaving(false)
-    }
+      return id
+    })
   }
 
   return (

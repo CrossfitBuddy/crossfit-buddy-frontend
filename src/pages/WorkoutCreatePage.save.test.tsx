@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { message } from 'antd'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { findCatalogItem, defaultParamsForCatalogItem } from '../features/workouts/workoutFormatCatalog'
 import { CreateWorkoutError } from '../features/workouts/createWorkoutTypes'
 import { getWorkoutDraft, patchWorkoutDraft, patchWorkoutStage, resetWorkoutDraft } from '../features/workouts/workoutDraft'
@@ -127,4 +127,48 @@ it.each(['success', 'unauthorized'])('поздний ответ %s не увод
   expect(screen.getByRole('heading', { name: 'Профиль' })).toBeInTheDocument()
   expect(signOut).not.toHaveBeenCalled()
   expect(getWorkoutDraft().name).toBe('Новый черновик')
+})
+
+function BackButton() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate(-1)}>Назад</button>
+}
+
+it.each(['success', 'failure'])('возврат в форму во время POST сохраняет блокировку до ответа %s', async (outcome) => {
+  let finish!: () => void
+  createOwnWorkout.mockImplementationOnce(() => new Promise((resolve, reject) => {
+    finish = () => outcome === 'success' ? resolve({ id: 'created' }) : reject(new Error('Ошибка сети'))
+  }))
+  patchWorkoutDraft({ datetime: new Date().toISOString(), name: 'Моя тренировка' })
+  patchWorkoutStage(WOD_STAGE_INDEX, {
+    format: 'AMRAP', params: { duration: 12 },
+    round: [{ key: '1', exerciseId: '60fdbba6-0f4a-4dda-9332-f10a5e35ea55', parameters: {} }],
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/workouts/new']}>
+        <Link to="/profile">Профиль</Link>
+        <Routes>
+          <Route path="/workouts/new" element={<WorkoutCreatePage createApi={{ createOwnWorkout }} />} />
+          <Route path="/profile" element={<BackButton />} />
+          <Route path="/workouts/:id" element={<h1>Карточка</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+  await user.click(screen.getByRole('link', { name: 'Профиль' }))
+  await user.click(screen.getByRole('button', { name: 'Назад' }))
+  const save = screen.getByRole('button', { name: /Сохранить/ })
+  expect(save).toBeDisabled()
+  await user.click(save)
+  expect(createOwnWorkout).toHaveBeenCalledTimes(1)
+  await act(async () => finish())
+  if (outcome === 'success') {
+    expect(await screen.findByRole('heading', { name: 'Карточка' })).toBeInTheDocument()
+  } else {
+    expect(save).toBeEnabled()
+    expect(screen.getByDisplayValue('Моя тренировка')).toBeInTheDocument()
+  }
 })
