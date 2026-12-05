@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -47,17 +47,56 @@ it('отправляет поиск и фильтры вместе и сбрас
   await screen.findByText('Страница 2')
   await user.selectOptions(screen.getByLabelText('Источник'), 'ASSIGNED')
   await user.selectOptions(screen.getByLabelText('Статус'), 'READY')
-  fireEvent.change(screen.getByLabelText('Дата создания (UTC)'), { target: { value: '2026-11-15' } })
+  fireEvent.change(screen.getByLabelText('С даты'), { target: { value: '2026-11-15' } })
+  fireEvent.change(screen.getByLabelText('По дату'), { target: { value: '2026-11-17' } })
   await user.type(screen.getByRole('searchbox'), '  Cindy  ')
 
   await screen.findByText('По заданным условиям ничего не найдено')
   expect(get).toHaveBeenLastCalledWith('/v1/workouts', {
     params: {
       q: 'Cindy', source: 'ASSIGNED', status: 'READY',
-      dateFrom: '2026-11-15', dateTo: '2026-11-15', page: 0,
+      dateFrom: '2026-11-15', dateTo: '2026-11-17', page: 0,
     },
     signal: expect.any(AbortSignal),
   })
+
+  await user.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+  await waitFor(() => expect(get).toHaveBeenLastCalledWith('/v1/workouts', {
+    params: { q: undefined, source: undefined, status: undefined, dateFrom: undefined, dateTo: undefined, page: 0 },
+    signal: expect.any(AbortSignal),
+  }))
+  expect(screen.getByLabelText('С даты')).toHaveValue('')
+  expect(screen.getByLabelText('По дату')).toHaveValue('')
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+})
+
+it('показывает дату проведения в UTC и не скрывает тренировки без даты', async () => {
+  get.mockResolvedValue({ data: {
+    items: [
+      { ...workout, date: '2026-11-16T00:30:00+07:00', createdAt: '2026-11-10T09:00:00Z' },
+      { ...workout, id: '729874eb-08b0-4b9d-8fe1-68abb2536558', title: 'Без даты', date: null },
+    ],
+    page: 0, totalPages: 1,
+  } })
+  renderWorkouts()
+  expect(await screen.findByText(/Дата проведения:/)).toHaveTextContent(/15 нояб\. 2026 г\., 17:30 UTC/)
+  expect(screen.getByRole('heading', { name: 'Без даты' })).toBeInTheDocument()
+  expect(screen.getByText('Дата проведения не указана')).toBeInTheDocument()
+})
+
+it('не отправляет перевёрнутый диапазон, но поддерживает одну границу', async () => {
+  get.mockResolvedValue({ data: { items: [workout], page: 0, totalPages: 1 } })
+  renderWorkouts()
+  await screen.findByRole('heading', { name: 'Fran' })
+  fireEvent.change(screen.getByLabelText('По дату'), { target: { value: '2026-11-15' } })
+  await waitFor(() => expect(get).toHaveBeenLastCalledWith('/v1/workouts', {
+    params: { q: undefined, source: undefined, status: undefined, dateFrom: undefined, dateTo: '2026-11-15', page: 0 },
+    signal: expect.any(AbortSignal),
+  }))
+  const before = get.mock.calls.length
+  fireEvent.change(screen.getByLabelText('С даты'), { target: { value: '2026-11-16' } })
+  expect(await screen.findByRole('alert')).toHaveTextContent('Начальная дата позже конечной.')
+  expect(get).toHaveBeenCalledTimes(before)
 })
 
 it('убирает карточки при отказе в доступе к списку', async () => {
