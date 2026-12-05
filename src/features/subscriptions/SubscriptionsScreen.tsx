@@ -94,7 +94,7 @@ export function SubscriptionsScreen({ role, sessionKey, api, preview = false }: 
         default: return api.respond(id, type)
       }
     },
-    onSuccess: async () => {
+    onSettled: async () => {
       await subscriptions.refetch()
     },
   })
@@ -155,7 +155,7 @@ export function SubscriptionsScreen({ role, sessionKey, api, preview = false }: 
                 <div className="space-y-3">
                   <label className="grid gap-1.5 text-sm font-bold">
                     Поиск тренера
-                    <Input type="search" value={search} onChange={event => setSearch(event.target.value)}
+                    <Input type="search" value={search} maxLength={200} onChange={event => setSearch(event.target.value)}
                       placeholder="Имя или описание" prefix={<Search aria-hidden="true" size={17} />} />
                   </label>
                   {subscriptions.isError && listStatus}
