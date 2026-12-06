@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { api } from '../../../api/http'
 import { getApiErrorStatus } from '../../../api/session'
+import { instanceStatusSchema } from '../execution/instanceStatus'
 import type { WorkoutCardApi, WorkoutDetails, WorkoutErrorKind } from './types'
 
 const optionalNumber = z.number().nullish().transform((value) => value ?? null)
@@ -46,6 +47,8 @@ const workoutSchema = z.object({
   title: optionalText,
   description: optionalText,
   durationSec: optionalNumber,
+  status: z.string().optional(),
+  instanceStatus: instanceStatusSchema.optional(),
   complexes: z.array(complexSchema),
   materials: z.array(materialSchema).nullish().transform((materials) => materials ?? []),
 })
