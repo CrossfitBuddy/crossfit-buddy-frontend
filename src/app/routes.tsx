@@ -5,6 +5,7 @@ import { ExerciseCatalog } from '../features/exercises/ExerciseCatalog'
 import { AdminExerciseList } from '../features/exercises/AdminExerciseList'
 import { RoundRoute } from '../features/exercises/RoundRoute'
 import { FormatsScreen } from '../features/formats/FormatsScreen'
+import { WorkoutExecutionPage } from '../features/workouts/execution/WorkoutExecutionPage'
 import { WorkoutsPage } from '../features/workouts/WorkoutsPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { ExerciseEditorPage } from '../pages/ExerciseEditorPage'
@@ -34,6 +35,7 @@ export const appRoutes: AppRoute[] = [
   { path: '/', title: 'Главная', roles: allRoles, element: <DashboardPage />, icon: House },
   { path: '/workouts', title: 'Тренировки', roles: ['ATHLETE', 'TRAINER'], element: <WorkoutsPage />, icon: Dumbbell },
   { path: '/workouts/new', title: 'Новая тренировка', roles: ['ATHLETE'], element: <WorkoutCreatePage /> },
+  { path: '/workouts/:workoutId/execution', title: 'Выполнение тренировки', roles: ['ATHLETE'], element: <WorkoutExecutionPage /> },
   { path: '/workouts/:workoutId', title: 'Тренировка', roles: allRoles, element: <WorkoutsPage /> },
   { path: '/history', title: 'История', roles: ['ATHLETE'], element: <PlaceholderPage title="История" />, icon: History },
   { path: '/athletes', title: 'Атлеты', roles: ['TRAINER'], element: <PlaceholderPage title="Атлеты" />, icon: Users },
