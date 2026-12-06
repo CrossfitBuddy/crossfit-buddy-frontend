@@ -6,6 +6,7 @@ import { resetWorkoutDraft } from './workoutDraft'
 import { getApiErrorStatus } from '../../api/session'
 import { useAuth } from '../../app/auth/useAuth'
 import { WorkoutCardScreen } from './card/WorkoutCardScreen'
+import { instanceStatusLabels } from './execution/instanceStatus'
 import { sources, statuses, workoutsApi, type Workout, type WorkoutFilters } from './workoutsApi'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
@@ -20,7 +21,7 @@ function WorkoutInfo({ workout }: { workout: Workout }) {
     <>
       <div className="flex flex-wrap gap-2 text-xs font-bold">
         <span className={`rounded-full px-3 py-1 ${sourceColors[workout.source]}`}>{sources[workout.source]}</span>
-        <span className="rounded-full bg-stone-100 px-3 py-1 text-stone-700">{statuses[workout.status]}</span>
+        <span className="rounded-full bg-stone-100 px-3 py-1 text-stone-700">{workout.instanceStatus ? instanceStatusLabels[workout.instanceStatus] : statuses[workout.status]}</span>
       </div>
       <h2 className="mt-3 text-lg font-bold">{workout.title?.trim() || 'Тренировка без названия'}</h2>
       <p className="text-sm text-stone-600">
@@ -150,7 +151,7 @@ export function WorkoutsPage() {
               {activeRole === 'ADMIN' ? 'На главную' : 'К тренировкам'}
             </Link>
             {user && activeRole && (
-              <WorkoutCardScreen id={workoutId} accountKey={`${user.id}:${activeRole}`} onSessionExpired={signOut} />
+              <WorkoutCardScreen id={workoutId} accountKey={`${user.id}:${activeRole}`} onSessionExpired={signOut} isAthlete={activeRole === 'ATHLETE'} />
             )}
           </>
         ) : (
