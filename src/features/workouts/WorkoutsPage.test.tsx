@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ownWorkoutFixture } from '../../test/ownWorkoutFixture'
 import { WorkoutsPage } from './WorkoutsPage'
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('../../api/http', () => ({ api: { get } }))
+const { get, remove } = vi.hoisted(() => ({ get: vi.fn(), remove: vi.fn() }))
+vi.mock('../../api/http', () => ({ api: { get, delete: remove } }))
 vi.mock('../../app/auth/useAuth', () => ({
   useAuth: () => ({ user: { id: 'athlete' }, activeRole: 'ATHLETE', signOut: vi.fn() }),
 }))
@@ -26,8 +26,8 @@ function renderWorkouts(path = '/workouts') {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/workouts" element={<WorkoutsPage />} />
-          <Route path="/workouts/:workoutId/edit" element={<h1>Форма редактирования</h1>} />
           <Route path="/workouts/:workoutId" element={<WorkoutsPage />} />
+          <Route path="/workouts/:workoutId/edit" element={<h1>Форма редактирования</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -36,6 +36,7 @@ function renderWorkouts(path = '/workouts') {
 
 beforeEach(() => {
   get.mockReset()
+  remove.mockReset()
 })
 
 it('отправляет поиск и фильтры вместе и сбрасывает страницу при смене условий', async () => {
@@ -146,6 +147,30 @@ it('позволяет открыть карточку напрямую посл
   expect(get).toHaveBeenLastCalledWith(`/v1/workouts/${workout.id}`, { signal: expect.any(AbortSignal) })
 })
 
+it('после удаления возвращает свежий список; повторное открытие удалённой карточки показывает 404', async () => {
+  let deleted = false
+  get.mockImplementation(async (path) => {
+    if (path === '/v1/workouts') return { data: { items: deleted ? [] : [workout], page: 0, totalPages: 1 } }
+    if (deleted) throw { isAxiosError: true, response: { status: 404 } }
+    return { data: { id: workout.id, title: 'Fran', type: 'OWN', status: 'READY', instanceStatus: 'NEW', complexes: [] } }
+  })
+  remove.mockImplementation(async () => { deleted = true; return { status: 204 } })
+  const user = userEvent.setup()
+  const view = renderWorkouts()
+  await user.click(await screen.findByRole('link', { name: /Fran/ }))
+  await user.click(await screen.findByRole('button', { name: 'Удалить' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить тренировку' }))
+  expect(await screen.findByText('Тренировка удалена')).toBeInTheDocument()
+  expect(await screen.findByText('Доступные тренировки отсутствуют')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Fran' })).not.toBeInTheDocument()
+  expect(remove).toHaveBeenCalledExactlyOnceWith(`/v1/workouts/${workout.id}`, { params: undefined })
+  view.unmount()
+  renderWorkouts(`/workouts/${workout.id}`)
+  expect(await screen.findByText('Тренировка не найдена или недоступна')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+})
+
+
 it.each([
   { type: 'OWN', status: 'READY' },
   { type: 'SHARED', status: 'DRAFT' },
@@ -157,11 +182,15 @@ it.each([
   await user.click(await screen.findByRole('button', { name: 'Редактировать' }))
   expect(get).toHaveBeenCalledTimes(1)
   expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
+  expect(remove).not.toHaveBeenCalled()
 })
 
 it.each([
   { type: 'OWN', status: 'READY', actions: { canEdit: false } },
   { type: 'OWN', status: 'COMPLETED' },
+  { type: 'OWN', status: 'READY', instanceStatus: 'IN_PROGRESS' },
+  { type: 'SHARED', status: 'READY', instanceStatus: 'DONE' },
+  { type: 'OWN', status: 'READY', instanceStatus: 'DONE', actions: { canEdit: true, canDelete: true } },
   { type: 'SHARED', status: 'READY', actions: { canEdit: false } },
   { type: 'ASSIGNED', actions: { canEdit: true } },
 ])('скрывает редактирование без разрешения на эту тренировку: %j', async (access) => {
@@ -169,14 +198,16 @@ it.each([
   renderWorkouts(`/workouts/${workout.id}`)
   await screen.findByRole('heading', { name: 'Fran' })
   expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
   expect(get).toHaveBeenCalledTimes(1)
 })
 
-const sharedCard = { id: workout.id, title: 'Общая', type: 'SHARED', status: 'READY', complexes: [] }
+const sharedCard = { id: workout.id, title: 'Общая', type: 'SHARED', status: 'READY', instanceStatus: 'NEW', complexes: [] }
 
 it('показывает правку владельцу общей тренировки после проверки авторства на сервере', async () => {
   get.mockResolvedValueOnce({ data: sharedCard }).mockResolvedValueOnce({ data: ownWorkoutFixture() })
   renderWorkouts(`/workouts/${workout.id}`)
+  expect(await screen.findByRole('button', { name: 'Удалить' })).toBeEnabled()
   await userEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
   expect(get).toHaveBeenLastCalledWith(`/v1/workouts/${workout.id}/edit`, { signal: expect.any(AbortSignal) })
   expect(get).toHaveBeenCalledTimes(2)
@@ -190,6 +221,7 @@ it.each([403, 404, 409])('оставляет карточку без кнопк�
   await screen.findByRole('heading', { name: sharedCard.title })
   await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
   expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
@@ -202,4 +234,47 @@ it('не даёт прав при сбое проверки и позволяе�
   expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
   await userEvent.click(retry)
   expect(await screen.findByRole('button', { name: 'Редактировать' })).toBeEnabled()
+})
+
+it('не отправляет DELETE, если тренировка началась во время подтверждения', async () => {
+  const data = { ...sharedCard, type: 'OWN' }
+  get.mockResolvedValueOnce({ data }).mockResolvedValueOnce({ data: { ...data, instanceStatus: 'IN_PROGRESS' } })
+  const user = userEvent.setup()
+  renderWorkouts(`/workouts/${workout.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Удалить' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить тренировку' }))
+  expect(await screen.findByText('Состояние тренировки изменилось. Удаление недоступно.')).toBeInTheDocument()
+  expect(remove).not.toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+})
+
+it.each(['до проверки', 'после проверки'])('при смене OWN на SHARED %s проверяет автора и ждёт согласия на удаление для всех', async (when) => {
+  const own = { ...sharedCard, type: 'OWN' }
+  get.mockResolvedValueOnce({ data: own })
+  if (when === 'после проверки') {
+    get.mockResolvedValueOnce({ data: own })
+    remove.mockRejectedValueOnce({
+      isAxiosError: true, response: { status: 409, data: { code: 'SHARED_DELETE_CONFIRM_REQUIRED' } },
+    })
+  }
+  get.mockResolvedValueOnce({ data: sharedCard })
+    .mockResolvedValueOnce({ data: ownWorkoutFixture() })
+    .mockResolvedValueOnce({ data: sharedCard })
+    .mockResolvedValue({ data: { items: [], page: 0, totalPages: 0 } })
+  remove.mockResolvedValue({ status: 204 })
+  const user = userEvent.setup()
+  renderWorkouts(`/workouts/${workout.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Удалить' }))
+  const dialog = within(screen.getByRole('dialog'))
+  await user.click(dialog.getByRole('button', { name: 'Удалить тренировку' }))
+  const confirm = await dialog.findByRole('button', { name: 'Удалить для всех' })
+  await waitFor(() => expect(confirm).toBeEnabled())
+  const attempts = when === 'после проверки' ? 1 : 0
+  expect(remove).toHaveBeenCalledTimes(attempts)
+  if (attempts) expect(remove).toHaveBeenCalledWith(`/v1/workouts/${workout.id}`, { params: undefined })
+  await user.click(confirm)
+  expect(await screen.findByText('Тренировка удалена')).toBeInTheDocument()
+  expect(remove).toHaveBeenCalledTimes(attempts + 1)
+  expect(remove).toHaveBeenLastCalledWith(`/v1/workouts/${workout.id}`, { params: { confirmSharedDeletion: true } })
 })
