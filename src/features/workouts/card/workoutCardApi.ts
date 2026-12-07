@@ -47,8 +47,8 @@ const workoutSchema = z.object({
   description: optionalText,
   type: z.enum(['OWN', 'ASSIGNED', 'SHARED']).nullish().catch(null),
   status: optionalText,
-  actions: z.object({ canEdit: z.boolean() })
-    .catch({ canEdit: false }).optional(),
+  actions: z.object({ canEdit: z.boolean(), canDelete: z.boolean().default(false) })
+    .catch({ canEdit: false, canDelete: false }).optional(),
   durationSec: optionalNumber,
   complexes: z.array(complexSchema),
   materials: z.array(materialSchema).nullish().transform((materials) => materials ?? []),

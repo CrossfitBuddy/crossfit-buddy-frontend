@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button } from 'antd'
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { startNewWorkoutDraft } from './workoutDraft'
 import { getApiErrorStatus } from '../../api/session'
 import { useAuth } from '../../app/auth/useAuth'
@@ -130,6 +130,8 @@ export function WorkoutsPage() {
   const { workoutId } = useParams()
   const { user, activeRole, signOut } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const backTo = activeRole === 'ADMIN' ? '/' : '/workouts'
   const canCreate = !workoutId && activeRole === 'ATHLETE'
 
   const startCreate = () => {
@@ -146,16 +148,18 @@ export function WorkoutsPage() {
       <div className="space-y-4 p-6">
         {workoutId ? (
           <>
-            <Link className="font-bold text-lime-800" to={activeRole === 'ADMIN' ? '/' : '/workouts'}>
+            <Link className="font-bold text-lime-800" to={backTo}>
               {activeRole === 'ADMIN' ? 'На главную' : 'К тренировкам'}
             </Link>
             {user && activeRole && (
               <WorkoutCardScreen id={workoutId} accountKey={`${user.id}:${activeRole}`} onSessionExpired={signOut}
-                onEdit={activeRole === 'ATHLETE' ? () => navigate(`/workouts/${workoutId}/edit`) : undefined} />
+                onEdit={activeRole === 'ATHLETE' ? () => navigate(`/workouts/${workoutId}/edit`) : undefined}
+                onDeleted={() => navigate(backTo, { replace: true, state: { workoutDeleted: true } })} />
             )}
           </>
         ) : (
           <>
+            {location.state?.workoutDeleted ? <p role="status">Тренировка удалена</p> : null}
             {canCreate ? (
               <Button type="primary" block size="large" onClick={startCreate}>
                 Создать тренировку
