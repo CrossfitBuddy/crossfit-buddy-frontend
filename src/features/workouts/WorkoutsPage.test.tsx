@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { WorkoutsPage } from './WorkoutsPage'
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }))
-vi.mock('../../api/http', () => ({ api: { get } }))
+const { get, remove } = vi.hoisted(() => ({ get: vi.fn(), remove: vi.fn() }))
+vi.mock('../../api/http', () => ({ api: { get, delete: remove } }))
 vi.mock('../../app/auth/useAuth', () => ({
   useAuth: () => ({ user: { id: 'athlete' }, activeRole: 'ATHLETE', signOut: vi.fn() }),
 }))
@@ -25,8 +25,8 @@ function renderWorkouts(path = '/workouts') {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/workouts" element={<WorkoutsPage />} />
-          <Route path="/workouts/:workoutId/edit" element={<h1>Форма редактирования</h1>} />
           <Route path="/workouts/:workoutId" element={<WorkoutsPage />} />
+          <Route path="/workouts/:workoutId/edit" element={<h1>Форма редактирования</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -35,6 +35,7 @@ function renderWorkouts(path = '/workouts') {
 
 beforeEach(() => {
   get.mockReset()
+  remove.mockReset()
 })
 
 it('отправляет поиск и фильтры вместе и сбрасывает страницу при смене условий', async () => {
@@ -106,6 +107,30 @@ it('позволяет открыть карточку напрямую посл
   expect(get).toHaveBeenLastCalledWith(`/v1/workouts/${workout.id}`, { signal: expect.any(AbortSignal) })
 })
 
+it('после удаления возвращает свежий список; повторное открытие удалённой карточки показывает 404', async () => {
+  let deleted = false
+  get.mockImplementation(async (path) => {
+    if (path === '/v1/workouts') return { data: { items: deleted ? [] : [workout], page: 0, totalPages: 1 } }
+    if (deleted) throw { isAxiosError: true, response: { status: 404 } }
+    return { data: { id: workout.id, title: 'Fran', type: 'OWN', complexes: [], actions: { canEdit: true, canDelete: true } } }
+  })
+  remove.mockImplementation(async () => { deleted = true; return { status: 204 } })
+  const user = userEvent.setup()
+  const view = renderWorkouts()
+  await user.click(await screen.findByRole('link', { name: /Fran/ }))
+  await user.click(await screen.findByRole('button', { name: 'Удалить' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Удалить тренировку' }))
+  expect(await screen.findByText('Тренировка удалена')).toBeInTheDocument()
+  expect(await screen.findByText('Доступные тренировки отсутствуют')).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Fran' })).not.toBeInTheDocument()
+  expect(remove).toHaveBeenCalledExactlyOnceWith(`/v1/workouts/${workout.id}`, { params: undefined })
+  view.unmount()
+  renderWorkouts(`/workouts/${workout.id}`)
+  expect(await screen.findByText('Тренировка не найдена или недоступна')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+})
+
+
 it.each([
   { type: 'OWN', status: 'READY' },
   { type: 'SHARED', status: 'DRAFT' },
@@ -116,6 +141,7 @@ it.each([
   renderWorkouts(`/workouts/${workout.id}`)
   await user.click(await screen.findByRole('button', { name: 'Редактировать' }))
   expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
+  expect(remove).not.toHaveBeenCalled()
 })
 
 it.each([
