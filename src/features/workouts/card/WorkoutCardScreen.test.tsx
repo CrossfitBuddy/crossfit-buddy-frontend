@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
@@ -150,5 +150,22 @@ describe('Карточка тренировки', () => {
 
     expect(await screen.findByRole('heading', { name: 'Fran' })).toBeInTheDocument()
     expect(getWorkout).toHaveBeenCalledTimes(2)
+  })
+
+  it('не разрешает действия из старого кэша до свежей проверки прав', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['workout-card', 'user:ATHLETE', 'w1'], {
+      ...workout, type: 'OWN', actions: { canEdit: true, canDelete: true },
+    })
+    let finish: (value: WorkoutDetails) => void = () => {}
+    const api: WorkoutCardApi = { getWorkout: () => new Promise(resolve => { finish = resolve }) }
+    render(<QueryClientProvider client={client}>
+      <WorkoutCardScreen id="w1" accountKey="user:ATHLETE" api={api} onSessionExpired={vi.fn()} onEdit={vi.fn()} onDeleted={vi.fn()} />
+    </QueryClientProvider>)
+    expect(screen.getByRole('heading', { name: 'Fran' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
+    await act(async () => finish({ ...workout, type: 'SHARED', actions: { canEdit: false, canDelete: false } }))
+    expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
   })
 })

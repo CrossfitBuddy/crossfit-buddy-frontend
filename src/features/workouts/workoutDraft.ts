@@ -98,6 +98,11 @@ export function discardWorkoutDraft(saved: WorkoutDraft) {
   }
 }
 
+export function discardWorkoutEditDraft(source: string) {
+  const snapshot = drafts.get(source)
+  if (snapshot) discardWorkoutDraft(snapshot)
+}
+
 export const resetWorkoutDraft = () => {
   drafts.clear()
   startNewWorkoutDraft()

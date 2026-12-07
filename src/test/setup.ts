@@ -1,9 +1,16 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { act, cleanup } from '@testing-library/react'
+import { afterAll, afterEach } from 'vitest'
 
 afterEach(() => {
   cleanup()
+})
+
+afterAll(async () => {
+  // Ant Design очищает ошибки формы через 10 мс даже после размонтирования.
+  await act(async () => {
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 10))
+  })
 })
 
 Object.defineProperty(window, 'matchMedia', {
