@@ -1,6 +1,8 @@
 import type { ExerciseParameter } from './catalog'
 import type { RoundExercise } from './selection'
 import { toEquipmentRequest } from './equipmentValues'
+import { z } from 'zod'
+import type { MetricValueDTO } from './metricValues'
 
 export type WorkoutMetricField = 'repetitions' | 'weightKg' | 'durationSeconds' | 'distanceMeters' | 'heightCm'
 export type WorkoutMetricValues = Partial<Record<WorkoutMetricField, number>>
@@ -26,6 +28,8 @@ export function metricField(parameter: ExerciseParameter): WorkoutMetricField | 
 
 export const metricParameterKey = (parameter: ExerciseParameter) => metricField(parameter) ?? parameter.id
 
+export const canConfigureMetric = (parameter: ExerciseParameter) => Boolean(metricField(parameter) || z.uuid().safeParse(parameter.id).success)
+
 export function metricParameterValue(item: RoundExercise, parameter: ExerciseParameter) {
   return item.parameters[metricParameterKey(parameter)] ?? item.parameters[parameter.id]
 }
@@ -34,12 +38,12 @@ export function metricParameterError(item: RoundExercise, parameter: ExercisePar
   const value = metricParameterValue(item, parameter)
   if (value === undefined) return undefined
   const field = metricField(parameter)
-  if (!field) return 'Сохранение этого параметра пока недоступно.'
-  if ((item.exercise?.parameters ?? []).filter(entry => metricField(entry) === field).length > 1) {
+  if (!canConfigureMetric(parameter)) return 'Сохранение этого параметра пока недоступно.'
+  if (field && (item.exercise?.parameters ?? []).filter(entry => metricField(entry) === field).length > 1) {
     return 'Настройки этого параметра недоступны: он указан несколько раз.'
   }
   if (!Number.isFinite(value)) return 'Введите число.'
-  const rule = rules[field]
+  const rule = field ? rules[field] : { min: -Number.MAX_VALUE, max: Number.MAX_VALUE, precision: parameter.valueType === 'INTEGER' ? 0 : 15 }
   const min = Math.max(rule.min, parameter.min ?? rule.min)
   const max = Math.min(rule.max, parameter.max ?? rule.max)
   if (value < min || value > max) return `Введите значение от ${min} до ${max}.`
@@ -49,22 +53,32 @@ export function metricParameterError(item: RoundExercise, parameter: ExercisePar
   return undefined
 }
 
-export function roundMetricValues(item: RoundExercise): WorkoutMetricValues {
-  const result: WorkoutMetricValues = {}
+export function roundMetricValues(item: RoundExercise): Record<string, number> {
+  const result: Record<string, number> = {}
   for (const [key, value] of Object.entries(item.parameters)) {
     const definition = item.exercise?.parameters?.find(parameter => parameter.id === key || metricParameterKey(parameter) === key)
       ?? { id: key, name: key, valueType: 'DECIMAL' as const, unit: '', metricCode: key }
     const error = metricParameterError(item, definition)
     const field = metricField(definition)
-    if (error || !field) throw new Error(error ?? 'Сохранение этого параметра пока недоступно.')
-    result[field] = value
+    if (error) throw new Error(error)
+    result[field ?? definition.id] = value
   }
   return result
 }
 
-export const toWorkoutExerciseRequest = (item: RoundExercise) => ({
-  exerciseId: item.exerciseId,
-  ...roundMetricValues(item),
-  ...(item.equipmentValues !== undefined ? { equipmentValueDTO: toEquipmentRequest(item.equipmentValues) } : {}),
-  ...(item.notes !== undefined ? { notes: item.notes } : {}),
-})
+export function toWorkoutExerciseRequest(item: RoundExercise) {
+  const { repetitions, ...values } = roundMetricValues(item)
+  const metricValues: MetricValueDTO[] = Object.entries(values).map(([key, value]) => {
+    const definition = item.exercise?.parameters?.find(parameter => parameter.id === key || metricParameterKey(parameter) === key)
+    const metricId = definition?.id ?? key
+    if (!z.uuid().safeParse(metricId).success) throw new Error('Не удалось определить параметр упражнения. Загрузите упражнение заново.')
+    return { metricId, value }
+  })
+  return {
+    exerciseId: item.exerciseId,
+    ...(repetitions !== undefined ? { repetitions } : {}),
+    equipmentValues: toEquipmentRequest(item.equipmentValues),
+    metricValues,
+    ...(item.notes !== undefined ? { notes: item.notes } : {}),
+  }
+}

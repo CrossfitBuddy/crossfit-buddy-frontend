@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { ownWorkoutFixture, workoutExerciseId } from '../../test/ownWorkoutFixture'
+import { ownWorkoutFixture, workoutExerciseId, workoutMetricIds, workoutMetricValues } from '../../test/ownWorkoutFixture'
 import { buildOwnWorkoutRequest } from './buildOwnWorkoutRequest'
 import { mapWorkoutEditResponseToDraft, workoutEditResponseSchema } from './ownWorkoutResponse'
 import { getWorkoutDraft, getWorkoutDraftSource, replaceWorkoutDraft, resetWorkoutDraft } from './workoutDraft'
@@ -10,8 +10,8 @@ it('ставит WOD по workoutStageId, сохраняя реальные UUID
   expect(draft.stages[2].format).toBe('AMRAP')
   expect(draft.stages[2].params).toEqual({ duration: 12 })
   expect(draft.stages[2].round.map((item) => item.exerciseId)).toEqual([workoutExerciseId, workoutExerciseId])
-  expect(draft.stages[2].round[0].parameters).toEqual({ repetitions: 12, weightKg: 0, durationSeconds: 90, heightCm: 40 })
-  expect(draft.stages[2].round[1].parameters).toEqual({ repetitions: 8, weightKg: 20.25 })
+  expect(draft.stages[2].round[0].parameters).toEqual({ repetitions: 12, [workoutMetricIds.weightKg]: 0, [workoutMetricIds.durationSeconds]: 90, [workoutMetricIds.heightCm]: 40 })
+  expect(draft.stages[2].round[1].parameters).toEqual({ repetitions: 8, [workoutMetricIds.weightKg]: 20.25 })
 })
 
 it('при чтении и повторной сборке сохраняет coach, notes и повторения раунда', () => {
@@ -20,21 +20,21 @@ it('при чтении и повторной сборке сохраняет co
   expect(request.durationSeconds).toBe(2700)
   expect(request.stages[0].workoutStageId).toBe(3)
   expect(request.stages[0].rounds).toEqual([{ repeatCount: 2, exercises: [
-    { exerciseId: workoutExerciseId, repetitions: 12, weightKg: 0, durationSeconds: 90, heightCm: 40, notes: null },
-    { exerciseId: workoutExerciseId, repetitions: 8, weightKg: 20.25, notes: 'Медленно' },
+    { exerciseId: workoutExerciseId, repetitions: 12, metricValues: workoutMetricValues({ weightKg: 0, durationSeconds: 90, heightCm: 40 }), equipmentValues: [], notes: null },
+    { exerciseId: workoutExerciseId, repetitions: 8, metricValues: workoutMetricValues({ weightKg: 20.25 }), equipmentValues: [], notes: 'Медленно' },
   ] }])
 })
 
 it('сохраняет отдельные раунды с порядком, параметрами и повторениями', () => {
   const response = ownWorkoutFixture()
   response.stages[0].rounds.push({ repeatCount: 3, exercises: [
-    { exerciseId: workoutExerciseId, repetitions: 25, notes: 'Второй раунд' },
+    { exerciseId: workoutExerciseId, repetitions: 25, notes: 'Второй раунд', equipmentValues: [], metricValues: [] },
   ] })
   const request = buildOwnWorkoutRequest(mapWorkoutEditResponseToDraft(response))!
   expect(request.stages[0].rounds).toHaveLength(2)
   expect(request.stages[0].rounds[0].repeatCount).toBe(2)
   expect(request.stages[0].rounds[1]).toEqual({ repeatCount: 3, exercises: [
-    { exerciseId: workoutExerciseId, repetitions: 25, notes: 'Второй раунд' },
+    { exerciseId: workoutExerciseId, repetitions: 25, notes: 'Второй раунд', equipmentValues: [], metricValues: [] },
   ] })
 })
 

@@ -43,7 +43,7 @@ it('два одинаковых упражнения сохраняют разн
   await user.click(reopened.getByRole('button', { name: 'Закрыть' }))
   await user.click(screen.getByRole('button', { name: 'Готово' }))
   const saved = onConfirm.mock.calls[0][0] as RoundExercise[]
-  expect(saved.map(item => toWorkoutExerciseRequest(item).equipmentValueDTO![0].propertyValues[0].value)).toEqual([16.5, 24])
+  expect(saved.map(item => toWorkoutExerciseRequest(item).equipmentValues![0].propertyValues[0].value)).toEqual([16.5, 24])
 })
 
 it('после смены инвентаря показывает его поля и единицы, старые значения не отправляет', async () => {
@@ -54,9 +54,9 @@ it('после смены инвентаря показывает его пол�
   await user.click(dialog.getByRole('checkbox', { name: 'Тумба' }))
   expect(dialog.queryByRole('spinbutton', { name: 'Вес гири, кг' })).not.toBeInTheDocument()
   await user.type(dialog.getByRole('spinbutton', { name: 'Высота тумбы, см' }), '50')
-  expect(toWorkoutExerciseRequest(getSelection().round[0]).equipmentValueDTO?.map(value => value.equipmentId)).toEqual([boxId])
+  expect(toWorkoutExerciseRequest(getSelection().round[0]).equipmentValues?.map(value => value.equipmentId)).toEqual([boxId])
   await user.click(dialog.getByRole('button', { name: 'Убрать инвентарь' }))
-  expect(toWorkoutExerciseRequest(getSelection().round[0]).equipmentValueDTO).toEqual([])
+  expect(toWorkoutExerciseRequest(getSelection().round[0]).equipmentValues).toEqual([])
 })
 
 it('не округляет дробную высоту и блокирует подтверждение до исправления', async () => {

@@ -8,7 +8,7 @@ beforeEach(() => resetSelection())
 it('передаёт только ID и значения внутри запроса упражнения', () => {
   const selection = kettlebellSelection(16.5)
   const request = toWorkoutExerciseRequest({ key: '1', exerciseId: 'exercise', parameters: { repetitions: 10 }, equipmentValues: [selection] })
-  expect(request).toEqual({ exerciseId: 'exercise', repetitions: 10, equipmentValueDTO: [{ equipmentId: kettlebellId, propertyValues: [{ propertyId: weightPropertyId, value: 16.5 }] }] })
+  expect(request).toEqual({ exerciseId: 'exercise', repetitions: 10, metricValues: [], equipmentValues: [{ equipmentId: kettlebellId, propertyValues: [{ propertyId: weightPropertyId, value: 16.5 }] }] })
   expect(JSON.stringify(request)).not.toContain('definition')
 })
 it('сохраняет независимые значения у двух одинаковых упражнений и удаляет только выбранное', () => {
@@ -30,7 +30,7 @@ it('восстанавливает ID, значения, названия и е�
   expect(toEquipmentRequest(restored)).toEqual(dto)
 })
 it('передаёт пустой список при явном удалении инвентаря', () => {
-  expect(toWorkoutExerciseRequest({ key: '1', exerciseId: 'same', parameters: {}, equipmentValues: [] })).toEqual({ exerciseId: 'same', equipmentValueDTO: [] })
+  expect(toWorkoutExerciseRequest({ key: '1', exerciseId: 'same', parameters: {}, equipmentValues: [] })).toEqual({ exerciseId: 'same', equipmentValues: [], metricValues: [] })
 })
 it.each([
   { ...kettlebellSelection(16), propertyValues: [] },

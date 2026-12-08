@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Exercise } from './catalog'
 import { resetCatalogSearch } from './catalogSearch'
 import { cloneEquipmentValues, type EquipmentSelection } from './equipmentValues'
+import { metricParameterKey } from './metricParameters'
 
 export type SelectedExercise = {
   key: string
@@ -91,6 +92,11 @@ export const updateRoundParameter = (key: string, parameterId: string, value: nu
   const round = state.round.map((item) => {
     if (item.key !== key) return item
     const parameters = { ...item.parameters }
+    const definition = item.exercise?.parameters?.find(parameter => parameter.id === parameterId || metricParameterKey(parameter) === parameterId)
+    if (definition) {
+      delete parameters[definition.id]
+      delete parameters[metricParameterKey(definition)]
+    }
     if (value === null) delete parameters[parameterId]
     else parameters[parameterId] = value
     return { ...item, parameters }

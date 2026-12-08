@@ -2,7 +2,7 @@ import { Button, InputNumber, Modal } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { exercises } from './catalog'
-import { metricField, metricParameterError, metricParameterKey, metricParameterValue, roundMetricValues } from './metricParameters'
+import { canConfigureMetric, metricParameterError, metricParameterKey, metricParameterValue, roundMetricValues } from './metricParameters'
 import { Illustration } from './Illustration'
 import { removeRoundExercise, resetSelection, updateRoundParameter, useSelection, type RoundExercise } from './selection'
 import { RoundEquipmentFields } from './RoundEquipmentFields'
@@ -87,7 +87,7 @@ export function RoundForm({ onConfirm }: RoundFormProps) {
             {!editing.exercise.parameters?.length && <p>Для этого упражнения нет параметров.</p>}
             {editing.exercise.parameters?.map((parameter) => {
               const error = metricParameterError(editing, parameter)
-              const unavailable = !metricField(parameter)
+              const unavailable = !canConfigureMetric(parameter)
               const fieldId = `round-${editing.key}-${parameter.id}`
               return (
                 <div key={parameter.id} className="space-y-1">

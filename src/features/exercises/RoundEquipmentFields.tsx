@@ -35,7 +35,7 @@ export function RoundEquipmentFields({ item }: { item: RoundExercise }) {
 
   return <section className="space-y-3" aria-label="Настройки инвентаря">
     <h3 className="font-bold">Инвентарь</h3>
-    {query.isPending && <p role="status" className="flex items-center gap-2"><Spin size="small" />Загрузка инвентаря…</p>}
+    {query.isPending && <div role="status" className="flex items-center gap-2"><Spin size="small" />Загрузка инвентаря…</div>}
     {query.isError && <div role="alert" className="space-y-2">
       <p>Не удалось загрузить инвентарь. Выбранные значения сохранены.</p>
       <Button onClick={() => void query.refetch()} loading={query.isFetching}>Повторить загрузку инвентаря</Button>

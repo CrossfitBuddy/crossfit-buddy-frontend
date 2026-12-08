@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { message } from 'antd'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
-import { ownWorkoutFixture, ownWorkoutId, workoutExerciseId, workoutOwnerId } from '../test/ownWorkoutFixture'
+import { ownWorkoutFixture, ownWorkoutId, workoutExerciseId, workoutOwnerId, workoutMetricIds } from '../test/ownWorkoutFixture'
 import { RoundRoute } from '../features/exercises/RoundRoute'
 import { ExerciseCatalog } from '../features/exercises/ExerciseCatalog'
 import { mockCatalogApi } from '../features/exercises/mockCatalogApi'
@@ -38,7 +38,9 @@ function draft(name = 'Из API') {
       id: workoutExerciseId, name: 'Упражнение из API', category: 'Силовые', equipment: '', description: '',
       parameters: [
         { id: 'repetitions', metricCode: 'repetitions', name: 'Повторения', valueType: 'INTEGER', unit: 'раз' },
-        { id: 'weight', metricCode: 'weightKg', name: 'Вес', valueType: 'DECIMAL', unit: 'кг' },
+        { id: workoutMetricIds.weightKg, metricCode: 'weightKg', name: 'Вес', valueType: 'DECIMAL', unit: 'кг' },
+        { id: workoutMetricIds.durationSeconds, metricCode: 'durationSeconds', name: 'Время', valueType: 'INTEGER', unit: 'сек' },
+        { id: workoutMetricIds.heightCm, metricCode: 'heightCm', name: 'Высота', valueType: 'INTEGER', unit: 'см' },
       ],
     } }))
   }
@@ -106,7 +108,7 @@ it('предзаполняет инвентарь, меняет только о�
   await user.click(screen.getByRole('button', { name: /Сохранить/ }))
   await screen.findByText('Карточка')
   expect(updateOwnWorkout).toHaveBeenCalledTimes(2)
-  expect(updateOwnWorkout.mock.calls[1][1].stages[0].rounds[0].exercises.map((item: { equipmentValueDTO: { propertyValues: { value: number }[] }[] }) => item.equipmentValueDTO[0].propertyValues[0].value)).toEqual([20, 24])
+  expect(updateOwnWorkout.mock.calls[1][1].stages[0].rounds[0].exercises.map((item: { equipmentValues: { propertyValues: { value: number }[] }[] }) => item.equipmentValues[0].propertyValues[0].value)).toEqual([20, 24])
 })
 
 it('предзаполняет форму и после PUT обновляет настоящие ключи карточки/списка', async () => {
@@ -147,7 +149,7 @@ it('сохраняет правки заголовка и раунда при в
   await screen.findByText('Карточка')
   const request = updateOwnWorkout.mock.calls[0][1]
   expect(request.stages[0].rounds[0].repeatCount).toBe(2)
-  expect(request.stages[0].rounds[0].exercises[0]).toMatchObject({ exerciseId: workoutExerciseId, repetitions: 30, weightKg: 0, notes: null })
+  expect(request.stages[0].rounds[0].exercises[0]).toMatchObject({ exerciseId: workoutExerciseId, repetitions: 30, metricValues: expect.arrayContaining([{ metricId: workoutMetricIds.weightKg, value: 0 }]), notes: null })
   expect(request.stages[0].rounds[0].exercises[1]).toMatchObject({ exerciseId: workoutExerciseId, repetitions: 8, notes: 'Медленно' })
 })
 
@@ -289,7 +291,7 @@ it('редактирует второй раунд отдельно от пер�
   expect(rounds).toHaveLength(2)
   expect(rounds[0].exercises[0].repetitions).toBe(12)
   expect(rounds[0].exercises[1].repetitions).toBe(8)
-  expect(rounds[1]).toEqual({ repeatCount: 3, exercises: [{ exerciseId: workoutExerciseId, repetitions: 32, notes: 'Второй раунд', equipmentValueDTO: [] }] })
+  expect(rounds[1]).toEqual({ repeatCount: 3, exercises: [{ exerciseId: workoutExerciseId, repetitions: 32, notes: 'Второй раунд', equipmentValues: [], metricValues: [] }] })
 })
 
 it('удаляет первый раунд без потери второго и его числа повторений', async () => {
@@ -306,7 +308,7 @@ it('удаляет первый раунд без потери второго и
   await user.click(screen.getByRole('button', { name: /Сохранить/ }))
   await screen.findByText('Карточка')
   expect(updateOwnWorkout.mock.calls[0][1].stages[0].rounds).toEqual([
-    { repeatCount: 3, exercises: [{ exerciseId: workoutExerciseId, repetitions: 24, notes: 'Оставить' }] },
+    { repeatCount: 3, exercises: [{ exerciseId: workoutExerciseId, repetitions: 24, notes: 'Оставить', equipmentValues: [], metricValues: [] }] },
   ])
 })
 

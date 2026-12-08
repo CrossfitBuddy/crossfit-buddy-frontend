@@ -4,6 +4,7 @@ import { getWorkoutDraft, patchWorkoutDraft, patchWorkoutStage, resetWorkoutDraf
 import { defaultParamsForCatalogItem, findCatalogItem } from './workoutFormatCatalog'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
 import { WOD_STAGE_INDEX } from './workoutStageParams'
+import { workoutMetricIds, workoutMetricValues } from '../../test/ownWorkoutFixture'
 
 const formats: WorkoutFormatType[] = ['AMRAP', 'FOR_TIME', 'EMOM', 'FREE']
 
@@ -86,7 +87,10 @@ it('сохраняет UUID, порядок и параметры каждого
   const metricId = '919022a0-ff7c-4136-b881-fa08706df7b5'
   const exercise = {
     id: exerciseId, name: 'Упражнение из API', category: 'Силовые', equipment: '', description: '',
-    parameters: [{ id: metricId, name: 'Повторения', metricCode: 'repetitions', valueType: 'INTEGER' as const, unit: 'раз' }],
+    parameters: [
+      { id: metricId, name: 'Повторения', metricCode: 'repetitions', valueType: 'INTEGER' as const, unit: 'раз' },
+      ...Object.entries(workoutMetricIds).map(([field, id]) => ({ id, name: field, metricCode: field, valueType: 'DECIMAL' as const, unit: '' })),
+    ],
   }
   patchWorkoutStage(WOD_STAGE_INDEX, {
     round: [
@@ -96,8 +100,8 @@ it('сохраняет UUID, порядок и параметры каждого
   })
 
   expect(buildOwnWorkoutRequest(getWorkoutDraft())?.stages[0].rounds[0].exercises).toEqual([
-    { exerciseId, repetitions: 8, weightKg: 20.25 },
-    { exerciseId, repetitions: 12, weightKg: 0, distanceMeters: 500, durationSeconds: 90, heightCm: 40 },
+    { exerciseId, repetitions: 8, equipmentValues: [], metricValues: workoutMetricValues({ weightKg: 20.25 }) },
+    { exerciseId, repetitions: 12, equipmentValues: [], metricValues: workoutMetricValues({ weightKg: 0, distanceMeters: 500, durationSeconds: 90, heightCm: 40 }) },
   ])
 })
 

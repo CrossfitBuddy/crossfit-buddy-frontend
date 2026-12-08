@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { api } from '../../../api/http'
 import { getApiErrorStatus } from '../../../api/session'
 import { equipmentValuesSchema } from '../../exercises/equipmentValues'
+import { metricValuesSchema } from '../../exercises/metricValues'
 import type { WorkoutCardApi, WorkoutDetails, WorkoutErrorKind } from './types'
 
 const optionalNumber = z.number().nullish().transform((value) => value ?? null)
@@ -18,6 +19,7 @@ const exerciseSchema = z.object({
   heightCm: optionalNumber,
   notes: optionalText,
   equipmentValues: equipmentValuesSchema.nullish().transform(values => values ?? []),
+  metricValues: metricValuesSchema.nullish().transform(values => values ?? []),
 })
 
 const roundSchema = z.object({

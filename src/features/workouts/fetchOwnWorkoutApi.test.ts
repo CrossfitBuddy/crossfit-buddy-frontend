@@ -22,19 +22,18 @@ beforeEach(() => {
 it('восстанавливает инвентарь каждого повторного упражнения и отправляет его обратно без потери значений', async () => {
   const response = ownWorkoutFixture()
   const [first, second] = response.stages[0].rounds[0].exercises
-  if (!('parameters' in first) || !('parameters' in second)) throw new Error('Expected fixture envelopes')
-  first.parameters.equipmentValueDTO = toEquipmentRequest([kettlebellSelection(16.5)])
-  second.parameters.equipmentValueDTO = toEquipmentRequest([kettlebellSelection(24)])
+  first.equipmentValues = toEquipmentRequest([kettlebellSelection(16.5)])
+  second.equipmentValues = toEquipmentRequest([kettlebellSelection(24)])
   vi.mocked(api.get).mockResolvedValue({ data: response })
   vi.mocked(catalogApi.getExercise).mockResolvedValue({
     id: workoutExerciseId, name: 'Упражнение из API', category: 'Силовые', equipment: 'Гиря', description: '', equipmentDetails: equipmentDefinitions,
   })
-  const draft = await fetchOwnWorkoutApi.fetchOwnWorkout(ownWorkoutId, undefined, workoutOwnerId)
+  const draft = await fetchOwnWorkoutApi.fetchOwnWorkout(ownWorkoutId)
   const round = draft.stages[2].round
-  expect(round.map(item => item.equipmentValues![0].propertyValues[0].value)).toEqual([24, 16.5])
+  expect(round.map(item => item.equipmentValues![0].propertyValues[0].value)).toEqual([16.5, 24])
   expect(round[0].equipmentValues![0].definition?.parameters[0].unit).toBe('кг')
   const saved = buildOwnWorkoutRequest(draft)!.stages[0].rounds[0].exercises
-  expect(saved.map(item => item.equipmentValueDTO![0].propertyValues[0].value)).toEqual([24, 16.5])
+  expect(saved.map(item => item.equipmentValues![0].propertyValues[0].value)).toEqual([16.5, 24])
 })
 
 it('один раз загружает метаданные повторного упражнения и сохраняет каждое вхождение', async () => {
