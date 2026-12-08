@@ -1,5 +1,5 @@
 import { buildOwnWorkoutRequest } from './buildOwnWorkoutRequest'
-import { WORKOUT_STAGE_TITLES, type WorkoutDraft, type WorkoutStageDraft } from './workoutDraft'
+import { getStageRounds, WORKOUT_STAGE_TITLES, type WorkoutDraft, type WorkoutStageDraft } from './workoutDraft'
 import { areStageParamsValid, invalidStageParamFields, WOD_STAGE_INDEX } from './workoutStageParams'
 
 const isStageFilled = (stage: WorkoutStageDraft) =>
@@ -8,7 +8,7 @@ const isStageFilled = (stage: WorkoutStageDraft) =>
 const isStageComplete = (stage: WorkoutStageDraft) => {
   if (!stage.format) return stage.round.length === 0
   if (!areStageParamsValid(stage.format, stage.params)) return false
-  return stage.round.length > 0
+  return getStageRounds(stage).every((round) => round.round.length > 0)
 }
 
 export const validateWorkoutDraft = (draft: WorkoutDraft): { ok: true } | { ok: false; issues: string[] } => {
@@ -26,7 +26,7 @@ export const validateWorkoutDraft = (draft: WorkoutDraft): { ok: true } | { ok: 
         ? `Исправьте параметры этапа «${WORKOUT_STAGE_TITLES[WOD_STAGE_INDEX]}»: ${bad.map((f) => f.label).join(', ')}`
         : `Заполните параметры этапа «${WORKOUT_STAGE_TITLES[WOD_STAGE_INDEX]}»`,
     )
-  } else if (wod.round.length === 0) {
+  } else if (getStageRounds(wod).some((round) => round.round.length === 0)) {
     issues.push(`Соберите раунд для этапа «${WORKOUT_STAGE_TITLES[WOD_STAGE_INDEX]}»`)
   }
 

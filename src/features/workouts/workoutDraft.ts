@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { clearRoundFlow } from './roundFlow'
 import type { RoundExercise } from '../exercises/selection'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
 
@@ -6,21 +7,34 @@ export const WORKOUT_STAGE_TITLES = ['Разминка', 'Сила и навык
 
 export type WorkoutFormat = WorkoutFormatType
 
+export type WorkoutRoundDraft = {
+  repeatCount: number
+  round: RoundExercise[]
+}
+
 export type WorkoutStageDraft = {
   /** Номер этапа тренировки (1–4), не меняется при смене формата комплекса. */
   workoutStageId: number
   format: WorkoutFormat | null
   params: Record<string, number>
   round: RoundExercise[]
+  roundRepeatCount?: number
+  additionalRounds?: WorkoutRoundDraft[]
 }
 
 export type WorkoutDraft = {
   name: string
   description: string
+  coach?: string | null
   datetime: string
   durationMinutes: number | null
   stages: WorkoutStageDraft[]
 }
+
+export const getStageRounds = (stage: WorkoutStageDraft): WorkoutRoundDraft[] => [
+  { repeatCount: stage.roundRepeatCount ?? 1, round: stage.round },
+  ...(stage.additionalRounds ?? []),
+]
 
 const emptyStage = (workoutStageId: number): WorkoutStageDraft => ({
   workoutStageId,
@@ -37,7 +51,8 @@ export const createEmptyWorkoutDraft = (): WorkoutDraft => ({
   stages: WORKOUT_STAGE_TITLES.map((_, index) => emptyStage(index + 1)),
 })
 
-let draft: WorkoutDraft = createEmptyWorkoutDraft()
+let draftSource: string | null = null
+const drafts = new Map<string | null, WorkoutDraft>([[null, createEmptyWorkoutDraft()]])
 const listeners = new Set<() => void>()
 
 const emit = () => listeners.forEach((listener) => listener())
@@ -47,28 +62,84 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener)
 }
 
-export const getWorkoutDraft = () => draft
+export const getWorkoutDraft = () => drafts.get(draftSource)!
+export const getWorkoutDraftSource = () => draftSource
+export const hasWorkoutDraft = (source: string) => drafts.has(source)
+
+export function activateWorkoutDraft(source: string | null) {
+  if (source === draftSource || !drafts.has(source)) return
+  clearRoundFlow()
+  draftSource = source
+  emit()
+}
+
+export function startNewWorkoutDraft() {
+  clearRoundFlow()
+  draftSource = null
+  drafts.set(null, createEmptyWorkoutDraft())
+  emit()
+}
+
+export function discardWorkoutDraft(saved: WorkoutDraft) {
+  for (const [source, snapshot] of drafts) {
+    if (snapshot !== saved) continue
+    if (source === null) drafts.set(null, createEmptyWorkoutDraft())
+    else drafts.delete(source)
+    if (source === draftSource) {
+      clearRoundFlow()
+      draftSource = null
+      emit()
+    }
+    return
+  }
+}
 
 export const resetWorkoutDraft = () => {
-  draft = createEmptyWorkoutDraft()
+  drafts.clear()
+  startNewWorkoutDraft()
+}
+
+export const replaceWorkoutDraft = (next: WorkoutDraft, source: string | null = null) => {
+  if (source !== draftSource) clearRoundFlow()
+  draftSource = source
+  drafts.set(source, {
+    ...next,
+    stages: next.stages.map((stage) => ({
+      ...stage,
+      params: { ...stage.params },
+      round: stage.round.map((item) => ({
+        ...item,
+        parameters: item.parameters ? { ...item.parameters } : {},
+      })),
+      additionalRounds: stage.additionalRounds?.map((round) => ({
+        ...round,
+        round: round.round.map((item) => ({ ...item, parameters: { ...item.parameters } })),
+      })),
+    })),
+  })
   emit()
 }
 
 export const patchWorkoutDraft = (patch: Partial<Omit<WorkoutDraft, 'stages'>>) => {
-  draft = { ...draft, ...patch }
+  drafts.set(draftSource, { ...getWorkoutDraft(), ...patch })
   emit()
 }
 
 export const patchWorkoutStage = (index: number, patch: Partial<WorkoutStageDraft>) => {
-  draft = {
+  const draft = getWorkoutDraft()
+  drafts.set(draftSource, {
     ...draft,
     stages: draft.stages.map((stage, stageIndex) => (stageIndex === index ? { ...stage, ...patch } : stage)),
-  }
+  })
   emit()
 }
 
-export const setStageRound = (index: number, round: RoundExercise[]) => {
-  patchWorkoutStage(index, { round: [...round] })
+export const setStageRound = (index: number, round: RoundExercise[], roundIndex = 0) => {
+  if (roundIndex === 0) patchWorkoutStage(index, { round: [...round] })
+  else patchWorkoutStage(index, {
+    additionalRounds: getWorkoutDraft().stages[index].additionalRounds?.map((entry, entryIndex) =>
+      entryIndex === roundIndex - 1 ? { ...entry, round: [...round] } : entry),
+  })
 }
 
 export const useWorkoutDraft = () => useSyncExternalStore(subscribe, getWorkoutDraft, getWorkoutDraft)

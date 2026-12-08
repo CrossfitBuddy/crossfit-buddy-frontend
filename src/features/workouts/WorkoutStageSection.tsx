@@ -1,5 +1,5 @@
-import { Button, InputNumber, Select } from 'antd'
-import { exercises } from '../exercises/catalog'
+import { InputNumber, Select } from 'antd'
+import { WorkoutStageRounds } from './WorkoutStageRounds'
 import { defaultParamsForCatalogItem, STAGE_FORMAT_CATALOG } from './workoutFormatCatalog'
 import { invalidStageParamFields, stageParamFields, formatStageParamsSummary } from './workoutStageParams'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
@@ -9,7 +9,7 @@ type WorkoutStageSectionProps = {
   title: string
   stageIndex: number
   stage: WorkoutStageDraft
-  onStartRound: (stageIndex: number) => void
+  onStartRound: (stageIndex: number, roundIndex?: number) => void
   required?: boolean
   disabled?: boolean
 }
@@ -60,6 +60,8 @@ export function WorkoutStageSection({
             format: null,
             params: {},
             round: [],
+            roundRepeatCount: 1,
+            additionalRounds: [],
           })
         }}
         allowClear
@@ -120,28 +122,7 @@ export function WorkoutStageSection({
         </div>
       ) : null}
 
-      <div id={`stage-round-${stageIndex}`} className="workout-stage-round-block mt-5">
-        {stage.round.length > 0 ? (
-          <ol className="space-y-2" aria-label={`Упражнения этапа ${title}`}>
-            {stage.round.map((item, index) => {
-              const exercise = item.exercise ?? exercises.find((entry) => entry.id === item.exerciseId)
-              if (!exercise) return null
-              return (
-                <li key={item.key} className="workout-stage-round-item">
-                  <span className="workout-stage-round-index">{index + 1}</span>
-                  <span className="font-bold">{exercise.name}</span>
-                </li>
-              )
-            })}
-          </ol>
-        ) : (
-          <p className="workout-stage-empty-round">Раунд не собран</p>
-        )}
-      </div>
-
-      <Button className="workout-stage-action mt-5" block size="large" disabled={disabled} onClick={() => onStartRound(stageIndex)}>
-        {stage.round.length ? 'Изменить раунд' : 'Собрать раунд'}
-      </Button>
+      <WorkoutStageRounds title={title} stageIndex={stageIndex} stage={stage} disabled={disabled} onStartRound={onStartRound} />
     </section>
   )
 }

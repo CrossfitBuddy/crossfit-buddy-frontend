@@ -25,6 +25,7 @@ function renderWorkouts(path = '/workouts') {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/workouts" element={<WorkoutsPage />} />
+          <Route path="/workouts/:workoutId/edit" element={<h1>Форма редактирования</h1>} />
           <Route path="/workouts/:workoutId" element={<WorkoutsPage />} />
         </Routes>
       </MemoryRouter>
@@ -142,4 +143,28 @@ it('позволяет открыть карточку напрямую посл
   expect(screen.getByRole('heading', { name: 'Fran' })).toBeInTheDocument()
   expect(get).toHaveBeenCalledTimes(2)
   expect(get).toHaveBeenLastCalledWith(`/v1/workouts/${workout.id}`, { signal: expect.any(AbortSignal) })
+})
+
+it.each([
+  { type: 'OWN', status: 'READY' },
+  { type: 'SHARED', status: 'DRAFT' },
+  { type: 'SHARED', status: 'READY', actions: { canEdit: true, canDelete: false } },
+])('из доступной для правки карточки открывает форму: %j', async (access) => {
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
+  const user = userEvent.setup()
+  renderWorkouts(`/workouts/${workout.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Редактировать' }))
+  expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
+})
+
+it.each([
+  { type: 'OWN', status: 'READY', actions: { canEdit: false } },
+  { type: 'OWN', status: 'COMPLETED' },
+  { type: 'SHARED', status: 'READY' },
+  { type: 'ASSIGNED', actions: { canEdit: true } },
+])('скрывает редактирование без разрешения на эту тренировку: %j', async (access) => {
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await screen.findByRole('heading', { name: 'Fran' })
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
 })

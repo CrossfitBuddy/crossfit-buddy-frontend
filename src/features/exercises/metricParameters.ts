@@ -61,4 +61,8 @@ export function roundMetricValues(item: RoundExercise): WorkoutMetricValues {
   return result
 }
 
-export const toWorkoutExerciseRequest = (item: RoundExercise) => ({ exerciseId: item.exerciseId, ...roundMetricValues(item) })
+export const toWorkoutExerciseRequest = (item: RoundExercise) => ({
+  exerciseId: item.exerciseId,
+  ...roundMetricValues(item),
+  ...(item.notes !== undefined ? { notes: item.notes } : {}),
+})

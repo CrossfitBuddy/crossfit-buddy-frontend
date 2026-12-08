@@ -173,3 +173,30 @@ it('возвращает в форму два вхождения упражне�
   }))
   expect(await screen.findByRole('heading', { name: 'Тест плана' })).toBeInTheDocument()
 })
+
+
+it('добавляет второй раунд через общий редактор и отправляет оба раунда раздельно', async () => {
+  const user = userEvent.setup()
+  await renderCreateFlow()
+  await selectFormat(user, 'Формат: WOD', 'AMRAP')
+  await user.click(within(screen.getByRole('region', { name: /WOD/ })).getByRole('button', { name: 'Собрать раунд' }))
+  await user.click(await screen.findByRole('button', { name: 'Выбрать Берпи' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(within(screen.getByRole('region', { name: /WOD/ })).getByRole('button', { name: 'Добавить раунд' }))
+  await user.click(await screen.findByRole('button', { name: 'Выбрать Приседания' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  const wod = within(screen.getByRole('region', { name: /WOD/ }))
+  expect(wod.getByText('Берпи')).toBeInTheDocument()
+  expect(wod.getByText('Приседания')).toBeInTheDocument()
+  const repeats = wod.getByRole('spinbutton', { name: 'Повторений раунда 2' })
+  await user.clear(repeats)
+  await user.type(repeats, '3')
+  await user.click(screen.getByRole('button', { name: 'Сохранить' }))
+  await screen.findByRole('heading', { name: 'Тест плана' })
+  expect(createOwnWorkout.mock.calls[0][0].stages[0].rounds).toEqual([
+    { repeatCount: 1, exercises: [{ exerciseId: 'burpee' }] },
+    { repeatCount: 3, exercises: [{ exerciseId: 'squat' }] },
+  ])
+})
