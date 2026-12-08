@@ -14,7 +14,7 @@ const sampleRequest: OwnWorkoutRequest = {
     workoutStageId: 1,
     format: 'AMRAP',
     timeLimitSeconds: 720,
-    rounds: [{ repeatCount: 1, exercises: [{ exerciseId: '2dd94fa9-1763-4986-82a5-6752d0a3da96' }] }],
+    rounds: [{ repeatCount: 1, exercises: [{ exerciseId: '2dd94fa9-1763-4986-82a5-6752d0a3da96', equipmentValues: [], metricValues: [] }] }],
   }],
 }
 

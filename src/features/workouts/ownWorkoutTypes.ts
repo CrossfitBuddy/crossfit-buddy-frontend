@@ -1,7 +1,8 @@
 /** Типы запроса создания своей тренировки (контракт CB-18978, PR #25 backend). */
 
 import type { FormatType } from '../formats/types'
-import type { WorkoutMetricValues } from '../exercises/metricParameters'
+import type { EquipmentValueDTO } from '../exercises/equipmentValues'
+import type { MetricValueDTO } from '../exercises/metricValues'
 
 export type WorkoutFormatType = FormatType
 
@@ -31,4 +32,7 @@ export type WorkoutRoundRequest = {
 export type WorkoutExerciseRequest = {
   exerciseId: string
   notes?: string | null
-} & WorkoutMetricValues
+  repetitions?: number
+  equipmentValues: EquipmentValueDTO[]
+  metricValues: MetricValueDTO[]
+}

@@ -161,14 +161,14 @@ it('возвращает в форму два вхождения упражне�
   expect(wod.getAllByText(exercise.name)).toHaveLength(2)
   expect(screen.getByRole('button', { name: 'Сохранить' })).toBeEnabled()
   expect(buildOwnWorkoutRequest(getWorkoutDraft())?.stages[0].rounds[0].exercises).toEqual([
-    { exerciseId: exercise.id, repetitions: 8, weightKg: 20 },
-    { exerciseId: exercise.id, repetitions: 12, weightKg: 30 },
+    { exerciseId: exercise.id, repetitions: 8, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 20 }] },
+    { exerciseId: exercise.id, repetitions: 12, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 30 }] },
   ])
   await user.click(screen.getByRole('button', { name: 'Сохранить' }))
   expect(createOwnWorkout).toHaveBeenCalledWith(expect.objectContaining({
     stages: [expect.objectContaining({ rounds: [{ repeatCount: 1, exercises: [
-      { exerciseId: exercise.id, repetitions: 8, weightKg: 20 },
-      { exerciseId: exercise.id, repetitions: 12, weightKg: 30 },
+      { exerciseId: exercise.id, repetitions: 8, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 20 }] },
+      { exerciseId: exercise.id, repetitions: 12, equipmentValues: [], metricValues: [{ metricId: 'f856aa4f-7b4f-4c81-886e-e825a301a3ad', value: 30 }] },
     ] }] })],
   }))
   expect(await screen.findByRole('heading', { name: 'Тест плана' })).toBeInTheDocument()
@@ -196,7 +196,7 @@ it('добавляет второй раунд через общий редак�
   await user.click(screen.getByRole('button', { name: 'Сохранить' }))
   await screen.findByRole('heading', { name: 'Тест плана' })
   expect(createOwnWorkout.mock.calls[0][0].stages[0].rounds).toEqual([
-    { repeatCount: 1, exercises: [{ exerciseId: 'burpee' }] },
-    { repeatCount: 3, exercises: [{ exerciseId: 'squat' }] },
+    { repeatCount: 1, exercises: [{ exerciseId: 'burpee', equipmentValues: [], metricValues: [] }] },
+    { repeatCount: 3, exercises: [{ exerciseId: 'squat', equipmentValues: [], metricValues: [] }] },
   ])
 })

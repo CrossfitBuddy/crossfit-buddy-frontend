@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { formatTypes } from '../formats/types'
 import type { RoundExercise } from '../exercises/selection'
+import { equipmentValuesSchema } from '../exercises/equipmentValues'
+import { metricValuesSchema } from '../exercises/metricValues'
 import { createEmptyWorkoutDraft, type WorkoutDraft } from './workoutDraft'
 
 const workoutExerciseSchema = z.object({
@@ -11,6 +13,8 @@ const workoutExerciseSchema = z.object({
   durationSeconds: z.number().int().positive().nullish(),
   heightCm: z.number().int().positive().nullish(),
   notes: z.string().nullish(),
+  equipmentValues: equipmentValuesSchema.nullish(),
+  metricValues: metricValuesSchema.nullish(),
 }).strict()
 
 const workoutStageSchema = z.object({
@@ -49,13 +53,15 @@ export const mapWorkoutEditResponseToDraft = (response: WorkoutEditResponse): Wo
   for (const stage of response.stages) {
     const rounds = stage.rounds.map((round) => ({
       repeatCount: round.repeatCount,
-      round: round.exercises.map(({ exerciseId, notes, ...metrics }, index): RoundExercise => ({
+      round: round.exercises.map(({ exerciseId, notes, equipmentValues, metricValues, ...metrics }, index): RoundExercise => ({
         key: String(index + 1),
         exerciseId,
-        parameters: Object.fromEntries(
-          Object.entries(metrics).filter((entry): entry is [string, number] => typeof entry[1] === 'number'),
-        ),
+        parameters: {
+          ...Object.fromEntries(Object.entries(metrics).filter((entry): entry is [string, number] => typeof entry[1] === 'number')),
+          ...Object.fromEntries((metricValues ?? []).map(metric => [metric.metricId, metric.value])),
+        },
         ...(notes !== undefined ? { notes } : {}),
+        ...(equipmentValues != null ? { equipmentValues } : {}),
       })),
     }))
     const params: Record<string, number> = {}

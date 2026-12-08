@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { api } from '../../api/http'
 import type { Exercise } from './catalog'
+import { equipmentResponseSchema, mapEquipment } from './equipmentCatalog'
 
 export type CatalogSearch = { query: string; category: string; equipment: string }
 export type CatalogOption = { value: string; label: string }
@@ -22,10 +23,7 @@ const parameterSchema = z.object({
   id: z.string().uuid(), name: z.string(), metricsValueType: z.enum(['INTEGER', 'FLOAT']), unit: z.string(),
   metricCode: z.string().nullish(),
 })
-const equipmentSchema = z.object({
-  id: z.string().uuid(), name: z.string(), imageFileId: z.string().uuid().nullish(),
-  equipmentProperties: z.array(parameterSchema).nullish(),
-})
+const equipmentSchema = equipmentResponseSchema
 const exerciseSchema = z.object({
   id: z.string().uuid(), name: z.string(), description: z.string(),
   category: z.enum(['STRENGTH', 'CARDIO', 'GYMNASTICS', 'WEIGHTLIFTING', 'OTHER']),
@@ -46,9 +44,7 @@ function exercise(value: z.infer<typeof exerciseSchema>): Exercise {
     equipment: equipment.map(item => item.name).join(', ') || 'Без оборудования',
     imageFileId: value.imageFileId || undefined, videoFileId: value.videoFileId || undefined,
     parameters: (value.exercisesMetrics ?? []).map(parameter),
-    equipmentDetails: equipment.map(item => ({
-      id: item.id, name: item.name, parameters: (item.equipmentProperties ?? []).map(parameter),
-    })),
+    equipmentDetails: equipment.map(mapEquipment),
   }
 }
 
