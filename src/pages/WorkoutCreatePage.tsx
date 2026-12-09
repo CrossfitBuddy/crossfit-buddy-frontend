@@ -9,12 +9,13 @@ import { useAuth } from '../app/auth/useAuth'
 import { buildOwnWorkoutRequest } from '../features/workouts/buildOwnWorkoutRequest'
 import { createOwnWorkoutApi, type CreateOwnWorkoutApi } from '../features/workouts/createOwnWorkoutApi'
 import { CreateWorkoutError } from '../features/workouts/createWorkoutTypes'
-import { getCreateWorkoutErrorMessage, getCreateWorkoutFieldErrors } from '../features/workouts/createOwnWorkoutErrors'
+import { getCreateWorkoutErrorMessage, getCreateWorkoutFieldErrors, isWorkoutAssignmentConflict } from '../features/workouts/createOwnWorkoutErrors'
+import { WorkoutAssignees } from '../features/workouts/WorkoutAssignees'
 import {
   formatWorkoutFieldErrors,
   stageIndexesFromFieldErrors,
 } from '../features/workouts/workoutFieldErrorLabels'
-import { workoutsListQueryKey } from '../features/workouts/workoutsQueryKeys'
+import { workoutsListQueryKey, workoutAssigneesQueryKey } from '../features/workouts/workoutsQueryKeys'
 import { loadRoundIntoSelection } from '../features/exercises/selection'
 import { beginRoundForStage, consumeWorkoutCreateScrollStage } from '../features/workouts/roundFlow'
 import { scrollToWorkoutStage } from '../features/workouts/scrollToWorkoutStage'
@@ -47,13 +48,14 @@ export function WorkoutCreatePage({ createApi = createOwnWorkoutApi }: WorkoutCr
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
-  const { signOut } = useAuth()
+  const { signOut, user, activeRole } = useAuth()
   const draft = useWorkoutDraft()
   const [form] = Form.useForm<HeaderFields>()
   const [serverFieldIssues, setServerFieldIssues] = useState<string[]>([])
+  const [assignmentIssue, setAssignmentIssue] = useState<string | null>(null)
   const { saving, save } = useWorkoutSave(draft, {
     onSuccess(id) {
-      message.success('Тренировка создана')
+      message.success(activeRole === 'TRAINER' && draft.assignees.length ? 'Тренировка назначена' : 'Тренировка создана')
       navigate(`/workouts/${id}`, { replace: true })
     },
     onError(error, stageIds) {
@@ -61,6 +63,10 @@ export function WorkoutCreatePage({ createApi = createOwnWorkoutApi }: WorkoutCr
       if (status === 401) {
         signOut()
         return
+      }
+      if (isWorkoutAssignmentConflict(error)) {
+        setAssignmentIssue(getCreateWorkoutErrorMessage(error))
+        void queryClient.invalidateQueries({ queryKey: workoutAssigneesQueryKey })
       }
       const fieldErrors = getCreateWorkoutFieldErrors(error)
       if (fieldErrors.length > 0) {
@@ -74,6 +80,10 @@ export function WorkoutCreatePage({ createApi = createOwnWorkoutApi }: WorkoutCr
     },
   })
   const canSave = canSaveWorkoutDraft(draft) && !saving
+
+  useEffect(() => {
+    if (activeRole !== 'TRAINER' && getWorkoutDraft().assignees.length) patchWorkoutDraft({ assignees: [] })
+  }, [activeRole])
 
   useEffect(() => {
     if (!getWorkoutDraft().datetime) {
@@ -127,12 +137,13 @@ export function WorkoutCreatePage({ createApi = createOwnWorkoutApi }: WorkoutCr
       message.error(result.issues[0])
       return
     }
-    const request = buildOwnWorkoutRequest(current)
+    const request = buildOwnWorkoutRequest(current, activeRole)
     if (!request) {
       message.error('Не удалось собрать данные тренировки')
       return
     }
     setServerFieldIssues([])
+    setAssignmentIssue(null)
     await save(request.stages.map((stage) => stage.workoutStageId), async () => {
       const { id } = await createApi.createOwnWorkout(request)
       await queryClient.invalidateQueries({ queryKey: workoutsListQueryKey })
@@ -148,6 +159,9 @@ export function WorkoutCreatePage({ createApi = createOwnWorkoutApi }: WorkoutCr
       </header>
 
       <div className="flex flex-col gap-5 p-6">
+        {activeRole === 'TRAINER' && user && <WorkoutAssignees accountId={user.id} value={draft.assignees} disabled={saving} onSessionExpired={signOut}
+          onChange={assignees => { patchWorkoutDraft({ assignees }); setAssignmentIssue(null) }} />}
+        {activeRole === 'TRAINER' && draft.assignees.length > 0 && assignmentIssue && <Alert type="error" showIcon title="Не удалось назначить тренировку" description={assignmentIssue} />}
         {serverFieldIssues.length > 0 ? (
           <div role="alert">
             <Alert
@@ -213,7 +227,7 @@ export function WorkoutCreatePage({ createApi = createOwnWorkoutApi }: WorkoutCr
             disabled={saving}
           />
         ))}
-        <Button type="primary" block size="large" disabled={!canSave} loading={saving} onClick={() => void onSave()}>
+        <Button type="primary" block size="large" aria-label="Сохранить" disabled={!canSave} loading={saving} onClick={() => void onSave()}>
           Сохранить
         </Button>
         {!canSaveWorkoutDraft(draft) && !saving ? (

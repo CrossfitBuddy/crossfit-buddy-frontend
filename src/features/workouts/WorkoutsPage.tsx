@@ -152,7 +152,7 @@ export function WorkoutsPage() {
   const { workoutId } = useParams()
   const { user, activeRole, signOut } = useAuth()
   const navigate = useNavigate()
-  const canCreate = !workoutId && activeRole === 'ATHLETE'
+  const canCreate = !workoutId && (activeRole === 'ATHLETE' || activeRole === 'TRAINER')
 
   const startCreate = () => {
     resetWorkoutDraft()

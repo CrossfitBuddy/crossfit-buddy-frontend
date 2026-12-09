@@ -11,8 +11,13 @@ const httpError = (status: number, message?: string) =>
 
 it('подставляет сообщения по статусам', () => {
   expect(getCreateWorkoutErrorMessage(httpError(401))).toBe('Сессия истекла. Войдите снова.')
-  expect(getCreateWorkoutErrorMessage(new CreateWorkoutError(403, ''))).toContain('атлета')
+  expect(getCreateWorkoutErrorMessage(new CreateWorkoutError(403, ''))).toBe('Создание тренировки недоступно для текущей роли.')
   expect(getCreateWorkoutErrorMessage(httpError(400, 'WOD обязателен'))).toBe('WOD обязателен')
+})
+
+it('показывает понятную ошибку изменения подписки вместо серверного текста', () => {
+  const error = new CreateWorkoutError(409, 'Every assigned athlete must have an active subscription', 'SUBSCRIPTION_NOT_ACTIVE')
+  expect(getCreateWorkoutErrorMessage(error)).toBe('Подписка одного из выбранных атлетов больше не активна. Проверьте список и измените выбор. Данные тренировки сохранены.')
 })
 
 it('возвращает fieldErrors из CreateWorkoutError', () => {
