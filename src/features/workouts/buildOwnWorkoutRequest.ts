@@ -1,4 +1,5 @@
 import { toWorkoutExerciseRequest } from '../exercises/metricParameters'
+import type { UserRole } from '../../app/auth/types'
 import type { OwnWorkoutRequest, WorkoutStageRequest } from './ownWorkoutTypes'
 import type { WorkoutDraft, WorkoutStageDraft } from './workoutDraft'
 import { findCatalogItem } from './workoutFormatCatalog'
@@ -41,7 +42,7 @@ const mapStage = (stage: WorkoutStageDraft): WorkoutStageRequest | null => {
   }
 }
 
-export const buildOwnWorkoutRequest = (draft: WorkoutDraft): OwnWorkoutRequest | null => {
+export const buildOwnWorkoutRequest = (draft: WorkoutDraft, activeRole?: UserRole | null): OwnWorkoutRequest | null => {
   if (!draft.datetime) return null
 
   let stages: WorkoutStageRequest[]
@@ -69,5 +70,6 @@ export const buildOwnWorkoutRequest = (draft: WorkoutDraft): OwnWorkoutRequest |
     datetime: draft.datetime,
     durationSeconds,
     stages,
+    ...(activeRole === 'TRAINER' ? { athleteIds: [...new Set(draft.assignees.map(athlete => athlete.id))] } : {}),
   }
 }
