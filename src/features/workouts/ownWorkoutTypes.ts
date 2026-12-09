@@ -11,6 +11,7 @@ export type OwnWorkoutRequest = {
   datetime: string
   durationSeconds?: number | null
   stages: WorkoutStageRequest[]
+  athleteIds?: string[]
 }
 
 export type WorkoutStageRequest = {

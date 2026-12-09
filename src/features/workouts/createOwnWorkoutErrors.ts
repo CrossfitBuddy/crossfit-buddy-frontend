@@ -1,12 +1,16 @@
 import { isAxiosError } from 'axios'
-import { getApiErrorStatus } from '../../api/session'
+import { getApiErrorCode, getApiErrorStatus } from '../../api/session'
 import { CreateWorkoutError, type WorkoutErrorBody } from './createWorkoutTypes'
 
+export const isWorkoutAssignmentConflict = (error: unknown) =>
+  (error instanceof CreateWorkoutError ? error.code : getApiErrorCode(error)) === 'SUBSCRIPTION_NOT_ACTIVE'
+
 export function getCreateWorkoutErrorMessage(error: unknown): string {
+  if (isWorkoutAssignmentConflict(error)) return 'Подписка одного из выбранных атлетов больше не активна. Проверьте список и измените выбор. Данные тренировки сохранены.'
   if (error instanceof CreateWorkoutError) {
     if (error.status === 401) return 'Сессия истекла. Войдите снова.'
     if (error.status === 403) {
-      return error.message || 'Создание своей тренировки доступно при активной роли атлета.'
+      return error.message || 'Создание тренировки недоступно для текущей роли.'
     }
     if (error.fieldErrors.length > 0) {
       return error.message || 'Проверьте данные тренировки.'
@@ -18,7 +22,7 @@ export function getCreateWorkoutErrorMessage(error: unknown): string {
   if (status === 403) {
     return isAxiosError<WorkoutErrorBody>(error) && error.response?.data?.message
       ? error.response.data.message
-      : 'Создание своей тренировки доступно при активной роли атлета.'
+      : 'Создание тренировки недоступно для текущей роли.'
   }
   if (status === 400) {
     return isAxiosError<WorkoutErrorBody>(error) && error.response?.data?.message

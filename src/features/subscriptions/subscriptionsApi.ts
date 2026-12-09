@@ -84,3 +84,10 @@ export function createSubscriptionsApi(athlete: SubscriptionPerson, role: Subscr
     },
   }
 }
+
+export async function fetchActiveSubscribers(signal?: AbortSignal): Promise<SubscriptionPerson[]> {
+  const subscriptions = await listPages(subscriptionsPath + '/active', subscriptionSchema, signal)
+  return Array.from(new Map(subscriptions
+    .filter(subscription => subscription.status === 'ACTIVE')
+    .map(subscription => [subscription.athlete.id, toPerson(subscription.athlete)])).values())
+}

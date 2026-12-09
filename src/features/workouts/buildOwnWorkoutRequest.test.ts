@@ -42,6 +42,14 @@ formats.forEach((format) => {
   })
 })
 
+it('передаёт уникальные ID выбранных атлетов только при активной роли тренера', () => {
+  fillWod('AMRAP')
+  patchWorkoutDraft({ assignees: [{ id: 'first', name: 'Первый' }, { id: 'first', name: 'Первый' }, { id: 'second', name: 'Второй' }] })
+  expect(buildOwnWorkoutRequest(getWorkoutDraft(), 'TRAINER')?.athleteIds).toEqual(['first', 'second'])
+  expect(buildOwnWorkoutRequest(getWorkoutDraft(), 'ATHLETE')).not.toHaveProperty('athleteIds')
+  expect(getWorkoutDraft().assignees).toHaveLength(3)
+})
+
 it('не включает пустые этапы в stages', () => {
   fillWod('AMRAP')
   const request = buildOwnWorkoutRequest(getWorkoutDraft())
