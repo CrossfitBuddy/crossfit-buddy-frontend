@@ -14,7 +14,7 @@ export const statuses = {
 const workoutSchema = z.object({
   id: z.uuid(),
   title: z.string().nullish(),
-  date: z.iso.datetime({ offset: true }),
+  date: z.iso.datetime({ offset: true }).nullish(),
   status: z.enum(['DRAFT', 'READY', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
   source: z.enum(['OWN', 'ASSIGNED', 'SHARED']),
   instanceStatus: instanceStatusSchema.optional(),
@@ -32,19 +32,20 @@ export type WorkoutFilters = {
   q: string
   source: Workout['source'] | ''
   status: Workout['status'] | ''
-  date: string
+  dateFrom: string
+  dateTo: string
   page: number
 }
 
 export const workoutsApi = {
-  async list({ q, source, status, date, page }: WorkoutFilters, signal?: AbortSignal) {
+  async list({ q, source, status, dateFrom, dateTo, page }: WorkoutFilters, signal?: AbortSignal) {
     const { data } = await api.get('/v1/workouts', {
       params: {
         q: q || undefined,
         source: source || undefined,
         status: status || undefined,
-        dateFrom: date || undefined,
-        dateTo: date || undefined,
+        dateFrom: dateFrom || undefined,
+        dateTo: dateTo || undefined,
         page,
       },
       signal,

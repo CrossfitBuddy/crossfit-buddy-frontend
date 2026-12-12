@@ -25,7 +25,9 @@ function WorkoutInfo({ workout }: { workout: Workout }) {
       </div>
       <h2 className="mt-3 text-lg font-bold">{workout.title?.trim() || 'Тренировка без названия'}</h2>
       <p className="text-sm text-stone-600">
-        Создана <time dateTime={workout.date}>{dateFormat.format(new Date(workout.date))} UTC</time>
+        {workout.date ? (
+          <>Дата проведения: <time dateTime={workout.date}>{dateFormat.format(new Date(workout.date))} UTC</time></>
+        ) : 'Дата проведения не указана'}
       </p>
     </>
   )
@@ -50,11 +52,14 @@ function Filter<T extends string>({ label, value, options, onChange }: {
   )
 }
 
+const emptyFilters: WorkoutFilters = { q: '', source: '', status: '', dateFrom: '', dateTo: '', page: 0 }
+
 function WorkoutList() {
   const { user, activeRole, signOut } = useAuth()
   const [search, setSearch] = useState('')
-  const [filters, setFilters] = useState<WorkoutFilters>({ q: '', source: '', status: '', date: '', page: 0 })
+  const [filters, setFilters] = useState<WorkoutFilters>(emptyFilters)
   const q = search.trim()
+  const invalidDateRange = Boolean(filters.dateFrom && filters.dateTo && filters.dateFrom > filters.dateTo)
 
   useEffect(() => {
     if (q === filters.q) return
@@ -65,7 +70,7 @@ function WorkoutList() {
   const list = useQuery({
     queryKey: ['workouts', user?.id, activeRole, filters],
     queryFn: ({ signal }) => workoutsApi.list(filters, signal),
-    enabled: Boolean(user && activeRole),
+    enabled: Boolean(user && activeRole) && !invalidDateRange,
     retry: false,
     gcTime: 0,
   })
@@ -78,7 +83,11 @@ function WorkoutList() {
   const changeFilters = (values: Partial<WorkoutFilters>) => {
     setFilters((current) => ({ ...current, page: 0, ...values }))
   }
-  const hasFilters = Boolean(filters.q || filters.source || filters.status || filters.date)
+  const hasFilters = Boolean(q || filters.source || filters.status || filters.dateFrom || filters.dateTo)
+  const resetFilters = () => {
+    setSearch('')
+    setFilters(emptyFilters)
+  }
 
   return (
     <>
@@ -89,12 +98,25 @@ function WorkoutList() {
       <div className="grid grid-cols-2 gap-3">
         <Filter label="Источник" value={filters.source} options={sources} onChange={(source) => changeFilters({ source })} />
         <Filter label="Статус" value={filters.status} options={statuses} onChange={(status) => changeFilters({ status })} />
-        <label className="col-span-2 grid min-w-0 gap-1 text-sm font-semibold">
-          Дата создания (UTC)
-          <input type="date" className={control} value={filters.date} onChange={(event) => changeFilters({ date: event.target.value })} />
-        </label>
+        <fieldset className="col-span-2 grid grid-cols-2 gap-3">
+          <legend className="mb-1 text-sm font-semibold">Дата проведения (UTC)</legend>
+          <label className="grid min-w-0 gap-1 text-sm">
+            С даты
+            <input type="date" className={control} value={filters.dateFrom} aria-invalid={invalidDateRange}
+              aria-describedby={invalidDateRange ? 'workout-date-range-error' : undefined}
+              onChange={(event) => changeFilters({ dateFrom: event.target.value })} />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm">
+            По дату
+            <input type="date" className={control} value={filters.dateTo} aria-invalid={invalidDateRange}
+              aria-describedby={invalidDateRange ? 'workout-date-range-error' : undefined}
+              onChange={(event) => changeFilters({ dateTo: event.target.value })} />
+          </label>
+        </fieldset>
       </div>
-      {list.isFetching || list.isPending || q !== filters.q ? <p role="status">Загрузка тренировок…</p>
+      {hasFilters ? <button type="button" className="font-bold text-lime-800 underline" onClick={resetFilters}>Сбросить фильтры</button> : null}
+      {invalidDateRange ? <p id="workout-date-range-error" role="alert">Начальная дата позже конечной.</p>
+        : list.isFetching || list.isPending || q !== filters.q ? <p role="status">Загрузка тренировок…</p>
         : statusCode === 401 ? <p role="alert">Сессия истекла. Войдите снова.</p>
         : statusCode === 403 ? <p role="alert">У вас нет доступа к списку тренировок.</p>
         : list.isError ? (

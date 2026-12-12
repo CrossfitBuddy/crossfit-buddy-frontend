@@ -6,6 +6,7 @@ import { AdminExerciseList } from '../features/exercises/AdminExerciseList'
 import { RoundRoute } from '../features/exercises/RoundRoute'
 import { FormatsScreen } from '../features/formats/FormatsScreen'
 import { WorkoutExecutionPage } from '../features/workouts/execution/WorkoutExecutionPage'
+import { SubscriptionsPage } from '../features/subscriptions/SubscriptionsPage'
 import { WorkoutsPage } from '../features/workouts/WorkoutsPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { ExerciseEditorPage } from '../pages/ExerciseEditorPage'
@@ -38,7 +39,8 @@ export const appRoutes: AppRoute[] = [
   { path: '/workouts/:workoutId/execution', title: 'Выполнение тренировки', roles: ['ATHLETE'], element: <WorkoutExecutionPage /> },
   { path: '/workouts/:workoutId', title: 'Тренировка', roles: allRoles, element: <WorkoutsPage /> },
   { path: '/history', title: 'История', roles: ['ATHLETE'], element: <PlaceholderPage title="История" />, icon: History },
-  { path: '/athletes', title: 'Атлеты', roles: ['TRAINER'], element: <PlaceholderPage title="Атлеты" />, icon: Users },
+  { path: '/athletes', title: 'Атлеты', roles: ['TRAINER'], element: <SubscriptionsPage />, icon: Users },
+  { path: '/trainers', title: 'Тренеры', roles: ['ATHLETE'], element: <SubscriptionsPage /> },
   { path: '/exercises', title: 'Упражнения', roles: allRoles, element: <ExercisesEntry />, icon: ListChecks },
   { path: '/exercises/new', title: 'Новое упражнение', roles: ['ADMIN'], element: <ExerciseEditorPage /> },
   { path: '/exercises/:id/edit', title: 'Редактирование упражнения', roles: ['ADMIN'], element: <ExerciseEditorPage /> },
