@@ -1,10 +1,14 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterAll, afterEach } from 'vitest'
 
 afterEach(() => {
   cleanup()
 })
+
+// Ant Design Form delays clearing validation messages by 10 ms.
+// Let pending useDelayState callbacks finish before jsdom removes window.
+afterAll(() => new Promise<void>((resolve) => setTimeout(resolve, 10)))
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
