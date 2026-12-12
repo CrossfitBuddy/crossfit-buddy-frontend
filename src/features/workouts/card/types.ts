@@ -38,6 +38,8 @@ export type WorkoutDetails = {
   title: string
   description: string | null
   durationSeconds: number | null
+  status?: string
+  instanceStatus?: 'NEW' | 'IN_PROGRESS' | 'DONE'
   stages: WorkoutStage[]
   materials: WorkoutMaterial[]
 }

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Spin } from 'antd'
 import { useEffect } from 'react'
+import { WorkoutExecutionActions } from '../execution/WorkoutExecutionActions'
 import { WorkoutCard } from './WorkoutCard'
 import { getWorkoutErrorKind, workoutCardApi } from './workoutCardApi'
 import type { WorkoutCardApi } from './types'
@@ -10,9 +11,10 @@ type WorkoutCardScreenProps = {
   accountKey: string
   onSessionExpired: () => void
   api?: WorkoutCardApi
+  isAthlete?: boolean
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = workoutCardApi }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = workoutCardApi, isAthlete = false }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -57,5 +59,12 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, api = work
     )
   }
 
-  return <WorkoutCard workout={workout.data} />
+  return (
+    <>
+      {isAthlete && workout.data.instanceStatus && (
+        <WorkoutExecutionActions workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
+      )}
+      <WorkoutCard workout={workout.data} />
+    </>
+  )
 }

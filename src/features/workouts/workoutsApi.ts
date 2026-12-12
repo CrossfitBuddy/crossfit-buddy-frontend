@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api } from '../../api/http'
+import { instanceStatusSchema } from './execution/instanceStatus'
 
 export const sources = { OWN: 'Своя', ASSIGNED: 'От тренера', SHARED: 'Общая' }
 export const statuses = {
@@ -16,6 +17,7 @@ const workoutSchema = z.object({
   date: z.iso.datetime({ offset: true }).nullish(),
   status: z.enum(['DRAFT', 'READY', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED']),
   source: z.enum(['OWN', 'ASSIGNED', 'SHARED']),
+  instanceStatus: instanceStatusSchema.optional(),
 })
 
 const workoutPageSchema = z.object({
