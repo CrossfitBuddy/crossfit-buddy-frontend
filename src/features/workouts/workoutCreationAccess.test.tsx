@@ -19,7 +19,7 @@ vi.mock('../../api/http', () => ({
 
 beforeEach(() => resetWorkoutDraft())
 
-it.each<UserRole>(['ATHLETE', 'TRAINER', 'ADMIN'])('показывает создание на главной и в списке только атлету: %s', (role) => {
+it.each<UserRole>(['ATHLETE', 'TRAINER', 'ADMIN'])('показывает создание атлету и тренеру: %s', (role) => {
   auth.activeRole = role
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -29,7 +29,7 @@ it.each<UserRole>(['ATHLETE', 'TRAINER', 'ADMIN'])('показывает соз�
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.queryAllByRole('button', { name: 'Создать тренировку' })).toHaveLength(role === 'ATHLETE' ? 2 : 0)
+  expect(screen.queryAllByRole('button', { name: 'Создать тренировку' })).toHaveLength(role !== 'ADMIN' ? 2 : 0)
 })
 
 it.each<UserRole>(['ATHLETE', 'TRAINER', 'ADMIN'])('применяет серверное ограничение роли к прямому открытию формы: %s', (role) => {
@@ -42,5 +42,5 @@ it.each<UserRole>(['ATHLETE', 'TRAINER', 'ADMIN'])('применяет серв�
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  expect(screen.queryByRole('heading', { name: 'Новая тренировка' }) !== null).toBe(role === 'ATHLETE')
+  expect(screen.queryByRole('heading', { name: 'Новая тренировка' }) !== null).toBe(role !== 'ADMIN')
 })

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { RoundExercise } from '../exercises/selection'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
+import type { SubscriptionPerson } from '../subscriptions/types'
 
 export const WORKOUT_STAGE_TITLES = ['Разминка', 'Сила и навык', 'WOD', 'Заминка'] as const
 
@@ -20,6 +21,7 @@ export type WorkoutDraft = {
   datetime: string
   durationMinutes: number | null
   stages: WorkoutStageDraft[]
+  assignees: SubscriptionPerson[]
 }
 
 const emptyStage = (workoutStageId: number): WorkoutStageDraft => ({
@@ -35,6 +37,7 @@ export const createEmptyWorkoutDraft = (): WorkoutDraft => ({
   datetime: '',
   durationMinutes: null,
   stages: WORKOUT_STAGE_TITLES.map((_, index) => emptyStage(index + 1)),
+  assignees: [],
 })
 
 let draft: WorkoutDraft = createEmptyWorkoutDraft()
