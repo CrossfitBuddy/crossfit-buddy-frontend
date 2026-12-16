@@ -5,7 +5,7 @@ import { message } from 'antd'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ownWorkoutFixture, ownWorkoutId, workoutExerciseId, workoutOwnerId, workoutMetricIds } from '../test/ownWorkoutFixture'
-import { equipmentDefinitions, kettlebellId } from '../test/equipmentFixture'
+import { equipmentDefinitions, kettlebellId, kettlebellSelection } from '../test/equipmentFixture'
 import { restoreEquipmentValues } from '../features/exercises/equipmentValues'
 import { RoundRoute } from '../features/exercises/RoundRoute'
 import { ExerciseCatalog } from '../features/exercises/ExerciseCatalog'
@@ -16,6 +16,10 @@ import { mapWorkoutEditResponseToDraft } from '../features/workouts/ownWorkoutRe
 import { getWorkoutDraft, getWorkoutDraftSource, patchWorkoutDraft, resetWorkoutDraft, type WorkoutDraft } from '../features/workouts/workoutDraft'
 import { WorkoutCreatePage } from './WorkoutCreatePage'
 import { WorkoutEditPage } from './WorkoutEditPage'
+import { equipmentApi } from '../features/exercises/equipmentApi'
+vi.mock('../features/exercises/equipmentApi', async importOriginal => ({
+  ...await importOriginal<typeof import('../features/exercises/equipmentApi')>(), equipmentApi: { getForExercise: vi.fn() },
+}))
 
 const fetchOwnWorkout = vi.fn<(id: string) => Promise<WorkoutDraft>>()
 const updateOwnWorkout = vi.fn()
@@ -51,6 +55,7 @@ beforeEach(() => {
   updateOwnWorkout.mockReset().mockResolvedValue({ id: ownWorkoutId })
   vi.mocked(message.error).mockClear()
   signOut.mockReset()
+  vi.mocked(equipmentApi.getForExercise).mockReset().mockResolvedValue(equipmentDefinitions)
 })
 
 function renderEdit(client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })) {
@@ -77,6 +82,35 @@ function renderEdit(client = new QueryClient({ defaultOptions: { queries: { retr
   )
   return { client, cardKey, listKey }
 }
+
+it('предзаполняет инвентарь, меняет только одно вхождение и сохраняет значения после ошибки PUT', async () => {
+  const value = draft()
+  value.stages[2].round[0].equipmentValues = [kettlebellSelection(16)]
+  value.stages[2].round[1].equipmentValues = [kettlebellSelection(24)]
+  fetchOwnWorkout.mockResolvedValueOnce(value)
+  updateOwnWorkout.mockRejectedValueOnce(new CreateWorkoutError(400, 'Проверьте параметры'))
+  renderEdit()
+  const user = userEvent.setup()
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('button', { name: 'Изменить раунд' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Настроить 1 Упражнение из API' }))
+  const settings = within(screen.getByRole('dialog', { name: 'Упражнение из API' }))
+  expect(await settings.findByRole('checkbox', { name: 'Гиря' })).toBeChecked()
+  const weight = settings.getByRole('spinbutton', { name: 'Вес гири, кг' })
+  await user.clear(weight)
+  await user.type(weight, '20')
+  await user.click(settings.getByRole('button', { name: 'Закрыть' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await waitFor(() => expect(message.error).toHaveBeenCalled())
+  expect(getWorkoutDraft().stages[2].round.map(item => item.equipmentValues![0].propertyValues[0].value)).toEqual([20, 24])
+  expect(value.stages[2].round[0].equipmentValues[0].propertyValues[0].value).toBe(16)
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(updateOwnWorkout).toHaveBeenCalledTimes(2)
+  expect(updateOwnWorkout.mock.calls[1][1].stages[0].rounds[0].exercises.map((item: { equipmentValues: { propertyValues: { value: number }[] }[] }) => item.equipmentValues[0].propertyValues[0].value)).toEqual([20, 24])
+})
 
 it('предзаполняет форму и после PUT обновляет настоящие ключи карточки/списка', async () => {
   const user = userEvent.setup()
