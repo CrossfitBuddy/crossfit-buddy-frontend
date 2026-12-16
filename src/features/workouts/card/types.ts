@@ -1,3 +1,6 @@
+import type { EquipmentValueDTO } from '../../exercises/equipmentValues'
+import type { MetricValueDTO } from '../../exercises/metricValues'
+
 export type WorkoutExercise = {
   id: string
   name: string
@@ -8,6 +11,8 @@ export type WorkoutExercise = {
   distanceMeters: number | null
   heightCm: number | null
   notes: string | null
+  equipmentValues?: EquipmentValueDTO[]
+  metricValues?: MetricValueDTO[]
 }
 
 export type WorkoutRound = {
