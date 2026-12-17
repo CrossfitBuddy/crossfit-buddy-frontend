@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { api } from '../../../api/http'
+import { resultDraftSchema } from '../result/workoutResultApi'
 
 const complexExecutionSchema = z.object({
   complexId: z.uuid(),
@@ -36,10 +37,12 @@ export type StageScore = {
 
 const executionSchema = z.object({
   executionFinished: z.boolean().optional(),
-  draft: z.looseObject({ resultId: z.uuid() }).nullish(),
+  draft: resultDraftSchema.nullish(),
   currentComplexId: z.uuid().nullish(),
   complexes: z.array(complexExecutionSchema),
 })
+
+export type WorkoutExecution = z.infer<typeof executionSchema>
 
 const workoutPath = (id: string) => `/v1/workouts/${encodeURIComponent(id)}`
 

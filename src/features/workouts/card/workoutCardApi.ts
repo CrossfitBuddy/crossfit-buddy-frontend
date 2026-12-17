@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { api } from '../../../api/http'
 import { getApiErrorStatus } from '../../../api/session'
+import { workoutResultSchema } from '../result/workoutResultApi'
 import { instanceStatusSchema } from '../execution/instanceStatus'
 import { equipmentValuesSchema } from '../../exercises/equipmentValues'
 import { metricValuesSchema } from '../../exercises/metricValues'
@@ -57,6 +58,7 @@ const workoutSchema = z.object({
     .catch({ canEdit: false, canDelete: false }).optional(),
   durationSec: optionalNumber,
   instanceStatus: instanceStatusSchema.optional(),
+  result: workoutResultSchema.nullish(),
   complexes: z.array(complexSchema),
   materials: z.array(materialSchema).nullish().transform((materials) => materials ?? []),
 })
