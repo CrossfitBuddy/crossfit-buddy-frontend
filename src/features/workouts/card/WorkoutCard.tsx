@@ -1,4 +1,5 @@
 import { exerciseParams, formatDuration, isSafeUrl, stageParams } from './workoutCardFormat'
+import { StageResult } from '../result/StageResult'
 import { instanceStatusLabels } from '../execution/instanceStatus'
 import type { WorkoutDetails } from './types'
 import { WorkoutEquipmentDetails } from './WorkoutEquipmentDetails'
@@ -20,7 +21,10 @@ function materialLabel(type: string) {
   }
 }
 
-export function WorkoutCard({ workout }: { workout: WorkoutDetails }) {
+export function WorkoutCard({ workout, isAthlete = false }: { workout: WorkoutDetails; isAthlete?: boolean }) {
+  const result = isAthlete && workout.instanceStatus === 'DONE' && workout.result?.status === 'COMPLETED'
+    && workout.result.executionStatus === 'DONE'
+    ? workout.result : null
   const formats = [...new Set(workout.stages.map((stage) => formatNames[stage.complexFormat] ?? stage.complexFormat))]
 
   return (
@@ -52,10 +56,12 @@ export function WorkoutCard({ workout }: { workout: WorkoutDetails }) {
       {workout.stages.length === 0 && <p className="text-stone-500">В тренировке пока нет этапов</p>}
       {workout.stages.map((stage) => {
         const params = stageParams(stage)
+        const score = result?.stages.find(item => item.complexId === stage.id)
         return (
           <section key={stage.id} aria-label={stage.format} className="rounded-2xl bg-white p-4">
             <h3 className="text-lg font-black">{stage.format}</h3>
             <p className="text-sm text-stone-500">{[formatNames[stage.complexFormat] ?? stage.complexFormat, ...params].join(' · ')}</p>
+            {score && <StageResult stage={stage} score={score} />}
             <div className="mt-4 space-y-4">
               {stage.rounds.map((round) => (
                 <div key={round.id}>
@@ -80,6 +86,13 @@ export function WorkoutCard({ workout }: { workout: WorkoutDetails }) {
           </section>
         )
       })}
+
+      {result?.comment && (
+        <section className="rounded-2xl bg-white p-4">
+          <h3 className="font-bold">Комментарий к результату</h3>
+          <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{result.comment}</p>
+        </section>
+      )}
 
       {workout.materials.length > 0 && (
         <section aria-label="Дополнительные материалы" className="rounded-2xl bg-white p-4">
