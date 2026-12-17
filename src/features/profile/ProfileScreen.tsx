@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Select, Spin } from 'antd'
+import { Alert, Button, ConfigProvider, Select, Spin, type ThemeConfig } from 'antd'
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ProfileAvatar } from './ProfileAvatar'
@@ -11,6 +11,29 @@ import { roleLabels, toUpdateRequest } from './profileValues'
 import type { ProfileFormValues } from './profileValues'
 import type { ProfileApi, ProfileResponse, ProfileRole } from './types'
 import { AuthError, authErrorMessage } from '../auth/authApi'
+
+const roleSelectTheme: ThemeConfig = {
+  components: {
+    Select: {
+      selectorBg: '#20321b',
+      colorPrimary: '#a3e635',
+      colorBgElevated: '#1b2a1e',
+      colorBorder: '#5c7d43',
+      colorText: '#d9f99d',
+      colorTextQuaternary: '#bef264',
+      colorBgContainerDisabled: '#1b281d',
+      colorTextDisabled: '#a2b493',
+      borderRadius: 22,
+      hoverBorderColor: '#a3e635',
+      activeBorderColor: '#a3e635',
+      activeOutlineColor: 'rgba(163, 230, 53, 0.24)',
+      optionActiveBg: '#2b4025',
+      optionSelectedBg: '#385222',
+      controlItemBgActiveHover: '#435f2b',
+      optionSelectedColor: '#d9f99d',
+    },
+  },
+}
 
 type Props = {
   api: Pick<ProfileApi, 'getProfile' | 'updateProfile'> & Partial<Pick<ProfileApi, 'switchRole'>>
@@ -128,7 +151,23 @@ export function ProfileScreen({ api, avatarApi, accountId, activeRole, roles, on
       {!editing && <div className="mb-8 flex flex-col items-center">
         <ProfileAvatar profile={profile} api={avatarApi} controls onBusyChange={setAvatarBusy} onSessionExpired={onSessionExpired} />
         <h2 className="mt-4 max-w-full break-words text-center text-2xl font-bold">{[profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Пользователь'}</h2>
-        {!profile.roles.includes('ADMIN') && profile.roles.includes('ATHLETE') && profile.roles.includes('TRAINER') ? <Select<ProfileRole> aria-label="Активная роль" className="mt-3 !w-40" options={profile.roles.map((value) => ({ value, label: roleLabels[value] }))} value={profile.activeRole} onChange={switchRole} disabled={avatarBusy || saving || query.isFetching} loading={role.isPending} /> : <p className="mt-3 rounded-full bg-[#20321b] px-5 py-1 text-sm font-bold text-lime-400">{roleLabels[profile.activeRole]}</p>}
+        {!profile.roles.includes('ADMIN') && profile.roles.includes('ATHLETE') && profile.roles.includes('TRAINER') ? (
+          <ConfigProvider theme={roleSelectTheme}>
+            <Select<ProfileRole>
+              aria-label="Активная роль"
+              className="!mt-3 !w-36"
+              styles={{
+                content: { fontWeight: 700, opacity: 1 },
+                popup: { root: { border: '1px solid #5c7d43' } },
+              }}
+              options={profile.roles.map((value) => ({ value, label: roleLabels[value] }))}
+              value={profile.activeRole}
+              onChange={switchRole}
+              disabled={avatarBusy || saving || query.isFetching}
+              loading={role.isPending}
+            />
+          </ConfigProvider>
+        ) : <p className="mt-3 rounded-full bg-[#20321b] px-5 py-1 text-sm font-bold text-lime-400">{roleLabels[profile.activeRole]}</p>}
         {roleToAdd && onAddSecondRole && <Button ghost block className="mt-4" loading={secondRole.isPending} disabled={avatarBusy || saving || query.isFetching} onClick={addSecondRole}>
           {roleToAdd === 'TRAINER' ? 'Добавить роль тренера' : 'Добавить роль атлета'}
         </Button>}
