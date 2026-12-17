@@ -43,6 +43,7 @@ export type WorkoutDetails = {
   title: string
   description: string | null
   durationSeconds: number | null
+  instanceStatus?: 'NEW' | 'IN_PROGRESS' | 'DONE'
   stages: WorkoutStage[]
   materials: WorkoutMaterial[]
   type?: 'OWN' | 'ASSIGNED' | 'SHARED' | null

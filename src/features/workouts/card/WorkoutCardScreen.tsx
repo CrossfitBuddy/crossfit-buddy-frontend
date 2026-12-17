@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Spin } from 'antd'
 import { useEffect } from 'react'
+import { WorkoutExecutionActions } from '../execution/WorkoutExecutionActions'
 import { getApiErrorStatus } from '../../../api/session'
 import { fetchWorkoutEditResponse } from '../fetchOwnWorkoutApi'
 import { canAthleteEditWorkout } from './canEditWorkout'
@@ -14,9 +15,10 @@ type WorkoutCardScreenProps = {
   onSessionExpired: () => void
   onEdit?: () => void
   api?: WorkoutCardApi
+  isAthlete?: boolean
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, api = workoutCardApi }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, api = workoutCardApi, isAthlete = false }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -24,7 +26,7 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, ap
     gcTime: 0,
   })
   const kind = getWorkoutErrorKind(workout.error)
-  const permission = onEdit && workout.isSuccess ? canAthleteEditWorkout(workout.data) : false
+  const permission = onEdit && workout.isSuccess && (!workout.data.instanceStatus || workout.data.instanceStatus === 'NEW') ? canAthleteEditWorkout(workout.data) : false
   const checkOwner = permission === null
   const access = useQuery({
     queryKey: ['workout-edit-access', accountKey, id],
@@ -81,6 +83,9 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, ap
 
   const canEdit = permission ?? (access.isSuccess && !access.isFetching && access.data)
   return <>
+      {isAthlete && workout.data.instanceStatus && (
+        <WorkoutExecutionActions workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
+      )}
     <WorkoutCard workout={workout.data} />
     {accessError === 'unknown' && (
       <Button block loading={access.isFetching} onClick={() => void access.refetch()}>Повторить проверку доступа к редактированию</Button>

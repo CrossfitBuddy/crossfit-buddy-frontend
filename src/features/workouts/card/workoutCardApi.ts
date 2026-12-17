@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { api } from '../../../api/http'
 import { getApiErrorStatus } from '../../../api/session'
+import { instanceStatusSchema } from '../execution/instanceStatus'
 import { equipmentValuesSchema } from '../../exercises/equipmentValues'
 import { metricValuesSchema } from '../../exercises/metricValues'
 import type { WorkoutCardApi, WorkoutDetails, WorkoutErrorKind } from './types'
@@ -54,6 +55,7 @@ const workoutSchema = z.object({
   actions: z.object({ canEdit: z.boolean() })
     .catch({ canEdit: false }).optional(),
   durationSec: optionalNumber,
+  instanceStatus: instanceStatusSchema.optional(),
   complexes: z.array(complexSchema),
   materials: z.array(materialSchema).nullish().transform((materials) => materials ?? []),
 })
