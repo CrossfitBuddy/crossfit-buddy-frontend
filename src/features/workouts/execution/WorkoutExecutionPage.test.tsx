@@ -1,0 +1,84 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { expect, it, vi } from 'vitest'
+import { api } from '../../../api/http'
+import { WorkoutExecutionPage } from './WorkoutExecutionPage'
+import { StageForm } from './StageForm'
+
+vi.mock('../../../app/auth/useAuth', () => ({
+  useAuth: () => ({ user: { id: 'athlete' }, activeRole: 'ATHLETE', signOut: vi.fn() }),
+}))
+vi.mock('../../../api/http', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+
+const first = '907263d0-7026-4d34-a1d4-0ab2553b9ab2'
+const second = 'c3eaf177-9ea1-428d-bbd3-24776af48013'
+const resultId = 'c67df8fb-46d3-4f3e-a389-e2e658b01dff'
+const startedAt = new Date().toISOString()
+const complexes = [first, second].map(complexId => ({ complexId, startedAt }))
+const draft = { resultId, complexes: [] }
+const finished = { draft, complexes, currentComplexId: null, executionFinished: true }
+vi.mock('../card/workoutCardApi', () => ({
+  workoutCardApi: { getWorkout: async () => ({ stages: [
+    { id: first, complexFormat: 'EMOM', rounds: [] },
+    { id: second, complexFormat: 'AMRAP', rounds: [] },
+  ] }) },
+}))
+
+function openPage() {
+  return render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={['/workouts/w']}>
+      <Routes><Route path="/workouts/:workoutId" element={<WorkoutExecutionPage />} /></Routes>
+    </MemoryRouter>
+  </QueryClientProvider>)
+}
+
+it('сохраняет ввод при ошибке, меняет этап по ответу и восстанавливает итог без отправки результата', async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({ data: { draft, complexes, currentComplexId: first, executionFinished: false } })
+    .mockResolvedValueOnce({ data: finished })
+  vi.mocked(api.post).mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce({ data: { draft, complexes, currentComplexId: second, executionFinished: false } })
+    .mockResolvedValueOnce({ data: finished })
+  const page = openPage()
+  const minutes = await screen.findByLabelText('Выполненные минуты')
+  fireEvent.change(minutes, { target: { value: '3' } })
+  const next = screen.getByRole('button', { name: /начать следующий/ })
+  fireEvent.click(next)
+  await screen.findByText(/Не удалось завершить/)
+  expect(minutes).toHaveValue(3)
+  fireEvent.click(next)
+  fireEvent.change(await screen.findByLabelText('Полные раунды'), { target: { value: '2' } })
+  fireEvent.change(screen.getByLabelText('Дополнительные повторения'), { target: { value: '0' } })
+  fireEvent.click(screen.getByLabelText(/RX/))
+  fireEvent.click(screen.getByRole('button', { name: /открыть результат/ }))
+  await screen.findByText('Результат тренировки')
+  const path = `/v1/workouts/w/execution/result/${resultId}/stages/complete`
+  expect(api.post).toHaveBeenNthCalledWith(2, path, { complexId: first, completedMinutes: 3 })
+  expect(api.post).toHaveBeenNthCalledWith(3, path, {
+    complexId: second, completedRounds: 2, additionalRepetitions: 0, rx: true,
+  })
+  page.unmount()
+  openPage()
+  await screen.findByText('Результат тренировки')
+  expect(api.post).toHaveBeenCalledTimes(3)
+})
+
+it('не отправляет завершение на старый API', async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({ data: { draft, complexes, currentComplexId: first } })
+  openPage()
+  await waitFor(() => expect(screen.getByText(/EMOM/)).toBeInTheDocument())
+  expect(screen.queryByRole('button')).toBeNull()
+})
+
+it.each([
+  ['FREE', {}],
+  ['FOR_TIME', { elapsedSeconds: 30, rx: false }],
+  ['TABATA', { totalRepetitions: 23 }],
+] as const)('передаёт только показатели %s и учитывает лимит', (format, expected) => {
+  const submit = vi.fn()
+  render(<StageForm format={format} startedAt={new Date(Date.now() - 60000).toISOString()}
+    limit={30} pending={false} failed={false} last onSubmit={submit} />)
+  if (format === 'TABATA') fireEvent.change(screen.getByLabelText('Всего повторений'), { target: { value: '23' } })
+  fireEvent.click(screen.getByRole('button'))
+  expect(submit).toHaveBeenCalledExactlyOnceWith(expected)
+})

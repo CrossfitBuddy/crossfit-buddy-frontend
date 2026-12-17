@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { Alert, Button } from 'antd'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -6,7 +6,8 @@ import { useAuth } from '../../../app/auth/useAuth'
 import { getApiErrorStatus } from '../../../api/session'
 import { exerciseParams, formatClock } from '../card/workoutCardFormat'
 import { workoutCardApi } from '../card/workoutCardApi'
-import { workoutExecutionApi } from './workoutExecutionApi'
+import { StageForm } from './StageForm'
+import { workoutExecutionApi, type StageScore } from './workoutExecutionApi'
 
 function StageClock({ startedAt, limit, interval }: {
   startedAt: string
@@ -44,12 +45,26 @@ export function WorkoutExecutionPage() {
     queryFn: ({ signal }) => workoutCardApi.getWorkout(workoutId, signal),
     enabled, retry: false,
   })
+  const client = useQueryClient()
+  const executionKey = ['workout-execution', accountKey, workoutId]
   const execution = useQuery({
-    queryKey: ['workout-execution', accountKey, workoutId],
+    queryKey: executionKey,
     queryFn: ({ signal }) => workoutExecutionApi.get(workoutId, signal),
     enabled, retry: false,
   })
-  const unauthorized = [execution.error, workout.error].some(error => getApiErrorStatus(error) === 401)
+  const complete = useMutation({
+    mutationFn: ({ resultId, score }: { resultId: string, score: StageScore }) =>
+      workoutExecutionApi.completeStage(workoutId, resultId, score),
+    onSuccess: async data => {
+      await client.cancelQueries({ queryKey: executionKey })
+      client.setQueryData(executionKey, data)
+    },
+    onError: error => {
+      if (getApiErrorStatus(error) === 409) void execution.refetch()
+    },
+    retry: false,
+  })
+  const unauthorized = [complete.error, execution.error, workout.error].some(error => getApiErrorStatus(error) === 401)
 
   useEffect(() => {
     if (unauthorized) signOut()
@@ -57,6 +72,8 @@ export function WorkoutExecutionPage() {
 
   const current = execution.data?.complexes.find(complex => complex.complexId === execution.data?.currentComplexId)
   const stage = workout.data?.stages.find(item => item.id === current?.complexId)
+  const resultId = execution.data?.draft?.resultId
+  const limit = current?.timeLimitSeconds ?? stage?.timeLimitSeconds
   const cardPath = `/workouts/${encodeURIComponent(workoutId)}`
 
   return (
@@ -68,11 +85,17 @@ export function WorkoutExecutionPage() {
       ) : workout.isError || execution.isError ? (
         <Alert type="error" showIcon title="Не удалось загрузить выполнение тренировки"
           action={<Button onClick={() => { void workout.refetch(); void execution.refetch() }}>Повторить</Button>} />
+      ) : execution.data.executionFinished ? (
+        <section className="space-y-3 rounded-2xl bg-white p-4">
+          <h2 className="text-xl font-bold">Результат тренировки</h2>
+          <p>Все этапы завершены. Показатели сохранены в черновике.</p>
+          <p>Итог пока не отправлен. Форма сохранения результата ещё недоступна.</p>
+        </section>
       ) : stage && current?.startedAt ? (
         <section className="space-y-3 rounded-2xl bg-white p-4">
           <h2 className="text-xl font-bold">{stage.format} · {stage.complexFormat}</h2>
           <StageClock key={current.complexId} startedAt={current.startedAt}
-            limit={current.timeLimitSeconds ?? stage.timeLimitSeconds}
+            limit={limit}
             interval={stage.complexFormat === 'EMOM' ? stage.intervalSeconds : null} />
           {stage.rounds.map(round => (
             <div key={round.id}>
@@ -86,6 +109,15 @@ export function WorkoutExecutionPage() {
               </ol>
             </div>
           ))}
+          {resultId && execution.data.executionFinished === false && (
+            <StageForm key={`score-${resultId}-${current.complexId}`} format={stage.complexFormat}
+              startedAt={current.startedAt} limit={limit}
+              last={execution.data.complexes.at(-1)?.complexId === current.complexId}
+              pending={complete.isPending} failed={complete.isError && complete.variables.score.complexId === current.complexId}
+              onSubmit={score => complete.mutate({
+                resultId, score: { ...score, complexId: current.complexId },
+              })} />
+          )}
         </section>
       ) : (
         <p>У тренировки нет текущего этапа.</p>

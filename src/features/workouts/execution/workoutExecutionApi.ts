@@ -7,7 +7,19 @@ const complexExecutionSchema = z.object({
   timeLimitSeconds: z.number().int().positive().nullish(),
 })
 
+export type StageScore = {
+  complexId: string
+  elapsedSeconds?: number
+  completedRounds?: number
+  additionalRepetitions?: number
+  completedMinutes?: number
+  totalRepetitions?: number
+  rx?: boolean
+}
+
 const executionSchema = z.object({
+  executionFinished: z.boolean().optional(),
+  draft: z.looseObject({ resultId: z.uuid() }).nullish(),
   currentComplexId: z.uuid().nullish(),
   complexes: z.array(complexExecutionSchema),
 })
@@ -20,6 +32,12 @@ export const workoutExecutionApi = {
   },
   async get(id: string, signal?: AbortSignal) {
     const { data } = await api.get<unknown>(`${workoutPath(id)}/execution`, { signal })
+    return executionSchema.parse(data)
+  },
+  async completeStage(id: string, resultId: string, score: StageScore) {
+    const { data } = await api.post<unknown>(
+      `${workoutPath(id)}/execution/result/${encodeURIComponent(resultId)}/stages/complete`, score,
+    )
     return executionSchema.parse(data)
   },
   async cancel(id: string) {
