@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { api } from '../../../api/http'
 import { getApiErrorStatus } from '../../../api/session'
 import { instanceStatusSchema } from '../execution/instanceStatus'
+import { equipmentValuesSchema } from '../../exercises/equipmentValues'
+import { metricValuesSchema } from '../../exercises/metricValues'
 import type { WorkoutCardApi, WorkoutDetails, WorkoutErrorKind } from './types'
 
 const optionalNumber = z.number().nullish().transform((value) => value ?? null)
@@ -17,6 +19,8 @@ const exerciseSchema = z.object({
   distanceMeters: optionalNumber,
   heightCm: optionalNumber,
   notes: optionalText,
+  equipmentValues: equipmentValuesSchema.nullish().transform(values => values ?? []),
+  metricValues: metricValuesSchema.nullish().transform(values => values ?? []),
 })
 
 const roundSchema = z.object({
@@ -46,8 +50,11 @@ const workoutSchema = z.object({
   id: z.string(),
   title: optionalText,
   description: optionalText,
+  type: z.enum(['OWN', 'ASSIGNED', 'SHARED']).nullish().catch(null),
+  status: optionalText,
+  actions: z.object({ canEdit: z.boolean() })
+    .catch({ canEdit: false }).optional(),
   durationSec: optionalNumber,
-  status: z.string().optional(),
   instanceStatus: instanceStatusSchema.optional(),
   complexes: z.array(complexSchema),
   materials: z.array(materialSchema).nullish().transform((materials) => materials ?? []),
@@ -84,6 +91,8 @@ export function getWorkoutErrorKind(error: unknown): WorkoutErrorKind {
 export const workoutCardApi: WorkoutCardApi = {
   async getWorkout(id, signal) {
     const { data } = await api.get<unknown>(`/v1/workouts/${encodeURIComponent(id)}`, { signal })
-    return parseWorkout(data)
+    const workout = parseWorkout(data)
+    if (workout.id !== id) throw new Error('Сервер вернул карточку другой тренировки')
+    return workout
   },
 }

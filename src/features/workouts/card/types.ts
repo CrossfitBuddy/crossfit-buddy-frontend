@@ -1,3 +1,6 @@
+import type { EquipmentValueDTO } from '../../exercises/equipmentValues'
+import type { MetricValueDTO } from '../../exercises/metricValues'
+
 export type WorkoutExercise = {
   id: string
   name: string
@@ -8,6 +11,8 @@ export type WorkoutExercise = {
   distanceMeters: number | null
   heightCm: number | null
   notes: string | null
+  equipmentValues?: EquipmentValueDTO[]
+  metricValues?: MetricValueDTO[]
 }
 
 export type WorkoutRound = {
@@ -38,10 +43,12 @@ export type WorkoutDetails = {
   title: string
   description: string | null
   durationSeconds: number | null
-  status?: string
   instanceStatus?: 'NEW' | 'IN_PROGRESS' | 'DONE'
   stages: WorkoutStage[]
   materials: WorkoutMaterial[]
+  type?: 'OWN' | 'ASSIGNED' | 'SHARED' | null
+  status?: string | null
+  actions?: { canEdit: boolean }
 }
 
 export type WorkoutCardApi = {

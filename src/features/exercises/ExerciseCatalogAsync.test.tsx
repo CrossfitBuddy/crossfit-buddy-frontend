@@ -9,6 +9,7 @@ import { filterExercises, type Exercise } from './catalog'
 import type { CatalogApi, CatalogFilters } from './catalogApi'
 import { updateCatalogSearch } from './catalogSearch'
 import { getSelection, resetSelection, updateRoundParameter } from './selection'
+import { toWorkoutExerciseRequest } from './metricParameters'
 
 const squat: Exercise = {
   id: '60fdbba6-0f4a-4dda-9332-f10a5e35ea55', name: 'Приседания из каталога',
@@ -190,7 +191,7 @@ it('настраивает повторные серверные упражне�
   expect(screen.queryByText('Повторения: 8 раз')).not.toBeInTheDocument()
 })
 
-it.each([undefined, 'custom'])('не предлагает вводить параметр без поддержанного кода %s', async metricCode => {
+it.each([undefined, 'custom'])('передаёт параметр по серверному ID без фиксированного кода %s', async metricCode => {
   const api = createApi()
   vi.mocked(api.search).mockResolvedValue([{ ...squat, parameters: [{ ...squat.parameters![0], metricCode }] }])
   const user = setup(api)
@@ -198,20 +199,20 @@ it.each([undefined, 'custom'])('не предлагает вводить пар�
   await user.click(screen.getByRole('button', { name: 'Готово' }))
   await user.click(screen.getByRole('button', { name: 'Настроить 1 Приседания из каталога' }))
   const input = screen.getByRole('spinbutton', { name: 'Повторения, раз' })
-  expect(input).toBeDisabled()
-  expect(input).toHaveAccessibleDescription('Этот параметр пока недоступен для настройки.')
-  expect(screen.queryByText('Сохранение этого параметра пока недоступно.')).not.toBeInTheDocument()
+  expect(input).toBeEnabled()
+  await user.type(input, '10')
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Закрыть' }))
   expect(screen.getByRole('button', { name: 'Готово' })).toBeEnabled()
+  expect(toWorkoutExerciseRequest(getSelection().round[0]).metricValues).toEqual([{ metricId: squat.parameters![0].id, value: 10 }])
 })
 
 it('даёт очистить прежнее значение неподдержанного параметра и подтвердить раунд', async () => {
   const api = createApi()
-  vi.mocked(api.search).mockResolvedValue([{ ...squat, parameters: [{ ...squat.parameters![0], metricCode: undefined }] }])
+  vi.mocked(api.search).mockResolvedValue([{ ...squat, parameters: [{ ...squat.parameters![0], id: 'legacy-metric', metricCode: undefined }] }])
   const user = setup(api)
   await user.click(await screen.findByRole('button', { name: 'Выбрать Приседания из каталога' }))
   await user.click(screen.getByRole('button', { name: 'Готово' }))
-  act(() => updateRoundParameter(getSelection().round[0].key, squat.parameters![0].id, 8))
+  act(() => updateRoundParameter(getSelection().round[0].key, 'legacy-metric', 8))
   await user.click(screen.getByRole('button', { name: 'Настроить 1 Приседания из каталога' }))
   expect(screen.getByRole('spinbutton')).toBeDisabled()
   expect(screen.getByRole('spinbutton')).toHaveDisplayValue('8')

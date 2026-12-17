@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { ownWorkoutFixture } from '../../test/ownWorkoutFixture'
 import { WorkoutsPage } from './WorkoutsPage'
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }))
@@ -25,6 +26,7 @@ function renderWorkouts(path = '/workouts') {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/workouts" element={<WorkoutsPage />} />
+          <Route path="/workouts/:workoutId/edit" element={<h1>Форма редактирования</h1>} />
           <Route path="/workouts/:workoutId" element={<WorkoutsPage />} />
         </Routes>
       </MemoryRouter>
@@ -142,4 +144,62 @@ it('позволяет открыть карточку напрямую посл
   expect(screen.getByRole('heading', { name: 'Fran' })).toBeInTheDocument()
   expect(get).toHaveBeenCalledTimes(2)
   expect(get).toHaveBeenLastCalledWith(`/v1/workouts/${workout.id}`, { signal: expect.any(AbortSignal) })
+})
+
+it.each([
+  { type: 'OWN', status: 'READY' },
+  { type: 'SHARED', status: 'DRAFT' },
+  { type: 'SHARED', status: 'READY', actions: { canEdit: true, canDelete: false } },
+])('из доступной для правки карточки открывает форму: %j', async (access) => {
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
+  const user = userEvent.setup()
+  renderWorkouts(`/workouts/${workout.id}`)
+  await user.click(await screen.findByRole('button', { name: 'Редактировать' }))
+  expect(get).toHaveBeenCalledTimes(1)
+  expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
+})
+
+it.each([
+  { type: 'OWN', status: 'READY', actions: { canEdit: false } },
+  { type: 'OWN', status: 'COMPLETED' },
+  { type: 'SHARED', status: 'READY', actions: { canEdit: false } },
+  { type: 'ASSIGNED', actions: { canEdit: true } },
+])('скрывает редактирование без разрешения на эту тренировку: %j', async (access) => {
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await screen.findByRole('heading', { name: 'Fran' })
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+  expect(get).toHaveBeenCalledTimes(1)
+})
+
+const sharedCard = { id: workout.id, title: 'Общая', type: 'SHARED', status: 'READY', complexes: [] }
+
+it('показывает правку владельцу общей тренировки после проверки авторства на сервере', async () => {
+  get.mockResolvedValueOnce({ data: sharedCard }).mockResolvedValueOnce({ data: ownWorkoutFixture() })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await userEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
+  expect(get).toHaveBeenLastCalledWith(`/v1/workouts/${workout.id}/edit`, { signal: expect.any(AbortSignal) })
+  expect(get).toHaveBeenCalledTimes(2)
+  expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
+})
+
+it.each([403, 404, 409])('оставляет карточку без кнопки правки после ответа %i от GET /edit', async (status) => {
+  get.mockResolvedValueOnce({ data: sharedCard })
+    .mockRejectedValueOnce({ isAxiosError: true, response: { status } })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await screen.findByRole('heading', { name: sharedCard.title })
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+it('не даёт прав при сбое проверки и позволяет повторить запрос', async () => {
+  get.mockResolvedValueOnce({ data: sharedCard })
+    .mockRejectedValueOnce({ isAxiosError: true, response: { status: 503 } })
+    .mockResolvedValueOnce({ data: ownWorkoutFixture() })
+  renderWorkouts(`/workouts/${workout.id}`)
+  const retry = await screen.findByRole('button', { name: /Повторить проверку доступа/ })
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+  await userEvent.click(retry)
+  expect(await screen.findByRole('button', { name: 'Редактировать' })).toBeEnabled()
 })
