@@ -16,7 +16,7 @@ const second = 'c3eaf177-9ea1-428d-bbd3-24776af48013'
 const resultId = 'c67df8fb-46d3-4f3e-a389-e2e658b01dff'
 const startedAt = new Date().toISOString()
 const complexes = [first, second].map(complexId => ({ complexId, startedAt }))
-const draft = { resultId, complexes: [] }
+const draft = { resultId, status: 'DRAFT', complexes: [] }
 const finished = { draft, complexes, currentComplexId: null, executionFinished: true }
 vi.mock('../card/workoutCardApi', () => ({
   workoutCardApi: { getWorkout: async () => ({ stages: [

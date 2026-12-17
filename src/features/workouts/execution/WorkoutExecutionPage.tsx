@@ -6,6 +6,7 @@ import { useAuth } from '../../../app/auth/useAuth'
 import { getApiErrorStatus } from '../../../api/session'
 import { exerciseParams, formatClock } from '../card/workoutCardFormat'
 import { workoutCardApi } from '../card/workoutCardApi'
+import { WorkoutResultForm } from '../result/WorkoutResultForm'
 import { StageForm } from './StageForm'
 import { workoutExecutionApi, type StageScore } from './workoutExecutionApi'
 
@@ -86,11 +87,12 @@ export function WorkoutExecutionPage() {
         <Alert type="error" showIcon title="Не удалось загрузить выполнение тренировки"
           action={<Button onClick={() => { void workout.refetch(); void execution.refetch() }}>Повторить</Button>} />
       ) : execution.data.executionFinished ? (
-        <section className="space-y-3 rounded-2xl bg-white p-4">
-          <h2 className="text-xl font-bold">Результат тренировки</h2>
-          <p>Все этапы завершены. Показатели сохранены в черновике.</p>
-          <p>Итог пока не отправлен. Форма сохранения результата ещё недоступна.</p>
-        </section>
+        execution.data.draft && workout.data.instanceStatus !== 'DONE' ? (
+          <WorkoutResultForm key={`${accountKey}:${execution.data.draft.resultId}`} workoutId={workoutId}
+            accountKey={accountKey} stages={workout.data.stages} draft={execution.data.draft} onSessionExpired={signOut} />
+        ) : (
+          <Alert type="warning" title="Черновик недоступен. Проверьте результат в карточке тренировки." />
+        )
       ) : stage && current?.startedAt ? (
         <section className="space-y-3 rounded-2xl bg-white p-4">
           <h2 className="text-xl font-bold">{stage.format} · {stage.complexFormat}</h2>
