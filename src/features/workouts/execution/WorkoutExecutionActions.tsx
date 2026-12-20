@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Popconfirm } from 'antd'
 import { useNavigate } from 'react-router-dom'
-import { getApiErrorStatus } from '../../../api/session'
+import { getApiErrorCode, getApiErrorStatus } from '../../../api/session'
 import { workoutsListQueryKey } from '../workoutsQueryKeys'
 import type { WorkoutDetails } from '../card/types'
 import { workoutExecutionApi } from './workoutExecutionApi'
@@ -55,7 +55,11 @@ export function WorkoutExecutionActions({ workout, accountKey, onSessionExpired 
         </Popconfirm>
       )}
       <Button block disabled={action.isPending} onClick={() => action.mutate('copy')}>Скопировать тренировку</Button>
-      {action.isError && <Alert type="error" showIcon title="Не удалось выполнить действие. Проверьте статус тренировки и попробуйте ещё раз." />}
+      {action.isError && (
+        <Alert type="error" showIcon title={getApiErrorCode(action.error) === 'ACTIVE_WORKOUT_EXISTS'
+          ? 'У вас уже есть тренировка в процессе. Сохраните её итоговый результат или отмените выполнение перед новым стартом.'
+          : 'Не удалось выполнить действие. Проверьте статус тренировки и попробуйте ещё раз.'} />
+      )}
     </section>
   )
 }
