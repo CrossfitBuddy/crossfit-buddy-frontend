@@ -6,12 +6,10 @@ afterEach(() => {
   cleanup()
 })
 
-// Ant Design Form delays clearing validation messages by 10 ms.
-// Flush the resulting React work before jsdom removes window.
 afterAll(async () => {
+  // Ant Design очищает ошибки формы через 10 мс даже после размонтирования.
   await act(async () => {
-    await new Promise<void>((resolve) => setTimeout(resolve, 10))
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 10))
   })
 })
 

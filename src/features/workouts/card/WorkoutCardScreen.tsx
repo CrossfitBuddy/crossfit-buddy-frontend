@@ -4,7 +4,8 @@ import { useEffect } from 'react'
 import { WorkoutExecutionActions } from '../execution/WorkoutExecutionActions'
 import { getApiErrorStatus } from '../../../api/session'
 import { fetchWorkoutEditResponse } from '../fetchOwnWorkoutApi'
-import { canAthleteEditWorkout } from './canEditWorkout'
+import { canAthleteEditWorkout } from './workoutPermissions'
+import { WorkoutActions } from './WorkoutActions'
 import { WorkoutCard } from './WorkoutCard'
 import { getWorkoutErrorKind, workoutCardApi } from './workoutCardApi'
 import type { WorkoutCardApi } from './types'
@@ -14,11 +15,12 @@ type WorkoutCardScreenProps = {
   accountKey: string
   onSessionExpired: () => void
   onEdit?: () => void
+  onDeleted?: () => void
   api?: WorkoutCardApi
   isAthlete?: boolean
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, api = workoutCardApi, isAthlete = false }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, onDeleted, isAthlete = false, api = workoutCardApi }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -26,7 +28,7 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, ap
     gcTime: 0,
   })
   const kind = getWorkoutErrorKind(workout.error)
-  const permission = onEdit && workout.isSuccess && (!workout.data.instanceStatus || workout.data.instanceStatus === 'NEW') ? canAthleteEditWorkout(workout.data) : false
+  const permission = onEdit && workout.isSuccess ? canAthleteEditWorkout(workout.data) : false
   const checkOwner = permission === null
   const access = useQuery({
     queryKey: ['workout-edit-access', accountKey, id],
@@ -81,15 +83,21 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, ap
     )
   }
 
-  const canEdit = permission ?? (access.isSuccess && !access.isFetching && access.data)
+  const sharedOwner = checkOwner && access.isSuccess && !access.isFetching && access.data
   return <>
       {isAthlete && workout.data.instanceStatus && (
         <WorkoutExecutionActions workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
       )}
     <WorkoutCard workout={workout.data} />
     {accessError === 'unknown' && (
-      <Button block loading={access.isFetching} onClick={() => void access.refetch()}>Повторить проверку доступа к редактированию</Button>
+      <Button block loading={access.isFetching} onClick={() => void access.refetch()}>Повторить проверку доступа</Button>
     )}
-    {canEdit && <Button block disabled={workout.isFetching} onClick={onEdit}>Редактировать</Button>}
+    <WorkoutActions key={`${accountKey}:${id}`} workout={workout.data} accountKey={accountKey}
+      sharedOwner={sharedOwner} onEdit={onEdit} onDeleted={onDeleted} onSessionExpired={onSessionExpired}
+      onRefresh={async () => {
+        const fresh = await workout.refetch()
+        return fresh.isSuccess ? fresh.data : undefined
+      }}
+      disabled={workout.isFetching} />
   </>
 }

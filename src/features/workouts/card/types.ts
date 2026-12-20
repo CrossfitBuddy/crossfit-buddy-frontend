@@ -43,12 +43,12 @@ export type WorkoutDetails = {
   title: string
   description: string | null
   durationSeconds: number | null
-  instanceStatus?: 'NEW' | 'IN_PROGRESS' | 'DONE'
+  instanceStatus?: 'NEW' | 'IN_PROGRESS' | 'DONE' | null
   stages: WorkoutStage[]
   materials: WorkoutMaterial[]
   type?: 'OWN' | 'ASSIGNED' | 'SHARED' | null
   status?: string | null
-  actions?: { canEdit: boolean }
+  actions?: { canEdit: boolean; canDelete: boolean }
 }
 
 export type WorkoutCardApi = {
