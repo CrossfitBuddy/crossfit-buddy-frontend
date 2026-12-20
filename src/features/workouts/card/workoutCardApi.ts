@@ -10,6 +10,7 @@ const optionalNumber = z.number().nullish().transform((value) => value ?? null)
 const optionalText = z.string().nullish().transform((value) => value ?? null)
 
 const exerciseSchema = z.object({
+  roundExerciseId: z.uuid().nullish(),
   id: z.string(),
   name: z.string(),
   position: z.number().int(),

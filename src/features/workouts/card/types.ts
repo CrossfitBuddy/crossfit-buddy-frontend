@@ -2,6 +2,7 @@ import type { EquipmentValueDTO } from '../../exercises/equipmentValues'
 import type { MetricValueDTO } from '../../exercises/metricValues'
 
 export type WorkoutExercise = {
+  roundExerciseId?: string | null
   id: string
   name: string
   position: number

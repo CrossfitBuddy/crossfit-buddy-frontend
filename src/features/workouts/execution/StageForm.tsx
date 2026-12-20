@@ -1,5 +1,8 @@
 import { Alert, Button } from 'antd'
 import { useRef } from 'react'
+import type { WorkoutRound } from '../card/types'
+import { RoundMetrics } from './RoundMetrics'
+import { readRounds } from './readRounds'
 import type { StageScore } from './workoutExecutionApi'
 
 const fields = {
@@ -10,7 +13,8 @@ const fields = {
   FOR_TIME: {},
 }
 
-export function StageForm({ format, startedAt, limit, pending, failed, last, onSubmit }: {
+export function StageForm({ rounds = [], format, startedAt, limit, pending, failed, last, onSubmit }: {
+  rounds?: WorkoutRound[]
   format: string
   startedAt: string
   limit?: number | null
@@ -31,7 +35,9 @@ export function StageForm({ format, startedAt, limit, pending, failed, last, onS
       // Повтор после ошибки сети не должен увеличивать время результата.
       finishTime.current ??= Date.now()
       const elapsed = Math.max(0, Math.floor((finishTime.current - Date.parse(startedAt)) / 1000))
+      const scores = readRounds(values, rounds)
       onSubmit({
+        ...(scores.length && { rounds: scores }),
         ...Object.fromEntries(inputs.map(([key]) => [key, Number(values.get(key))])),
         ...(showRx && { rx: values.has('rx') }),
         ...(format === 'FOR_TIME' && {
@@ -41,6 +47,7 @@ export function StageForm({ format, startedAt, limit, pending, failed, last, onS
     }}>
       <fieldset disabled={pending} className="space-y-3">
         <legend className="font-bold">Показатели этапа</legend>
+        {rounds.map(round => <RoundMetrics key={round.id} round={round} />)}
         {inputs.map(([name, label]) => (
           <label key={name} className="block">{label}
             <input required name={name} type="number" inputMode="numeric" min="0" max="2147483647" step="1"

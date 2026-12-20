@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { api } from '../../../api/http'
 import { WorkoutExecutionPage } from './WorkoutExecutionPage'
+import { catalogApi } from '../../exercises/catalogApi'
 import { StageForm } from './StageForm'
 
 vi.mock('../../../app/auth/useAuth', () => ({
@@ -81,4 +82,35 @@ it.each([
   if (format === 'TABATA') fireEvent.change(screen.getByLabelText('Всего повторений'), { target: { value: '23' } })
   fireEvent.click(screen.getByRole('button'))
   expect(submit).toHaveBeenCalledExactlyOnceWith(expected)
+})
+
+it('различает повторы раунда, сохраняет ноль и дробные значения, пропускает пустые поля', async () => {
+  const details = vi.spyOn(catalogApi, 'getExercise').mockResolvedValue({
+    id: 'squat', name: 'Приседания', category: '', equipment: '', description: '',
+    parameters: [
+      { id: 'reps', name: 'Повторения', valueType: 'INTEGER', unit: 'раз' },
+      { id: 'weight', name: 'Вес', valueType: 'DECIMAL', unit: 'кг' },
+    ],
+  })
+  const submit = vi.fn()
+  const exercise = {
+    id: 'squat', roundExerciseId: 'item', position: 1, name: 'Приседания', repetitions: 8,
+    weightKg: null, durationSeconds: null, distanceMeters: null, heightCm: null, notes: null,
+  }
+  render(<QueryClientProvider client={new QueryClient()}>
+    <StageForm format="FREE" startedAt={startedAt} pending={false} failed={false} last onSubmit={submit}
+      rounds={[{ id: 'round', position: 1, repeatCount: 2, exercises: [exercise] }]} />
+  </QueryClientProvider>)
+  const reps = await screen.findByLabelText(/Повторения/)
+  fireEvent.change(reps, { target: { value: '1.5' } })
+  expect(reps).toBeInvalid()
+  fireEvent.change(reps, { target: { value: '0' } })
+  fireEvent.click(screen.getByText('Добавить повтор раунда'))
+  fireEvent.change(screen.getAllByLabelText(/Вес/)[1], { target: { value: '12.5' } })
+  fireEvent.click(screen.getByRole('button', { name: /открыть результат/ }))
+  expect(submit).toHaveBeenCalledExactlyOnceWith({ rounds: [
+    { roundId: 'round', iteration: 1, exercises: [{ roundExerciseId: 'item', metricValues: [{ metricId: 'reps', value: 0 }] }] },
+    { roundId: 'round', iteration: 2, exercises: [{ roundExerciseId: 'item', metricValues: [{ metricId: 'weight', value: 12.5 }] }] },
+  ] })
+  details.mockRestore()
 })

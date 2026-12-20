@@ -15,6 +15,14 @@ export type StageScore = {
   completedMinutes?: number
   totalRepetitions?: number
   rx?: boolean
+  rounds?: {
+    roundId: string
+    iteration: number
+    exercises: {
+      roundExerciseId: string
+      metricValues: { metricId: string; value: number }[]
+    }[]
+  }[]
 }
 
 const executionSchema = z.object({

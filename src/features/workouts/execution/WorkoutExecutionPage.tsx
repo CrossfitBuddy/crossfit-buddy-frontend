@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../../../app/auth/useAuth'
 import { getApiErrorStatus } from '../../../api/session'
-import { exerciseParams, formatClock } from '../card/workoutCardFormat'
+import { formatClock } from '../card/workoutCardFormat'
 import { workoutCardApi } from '../card/workoutCardApi'
 import { StageForm } from './StageForm'
 import { workoutExecutionApi, type StageScore } from './workoutExecutionApi'
@@ -30,7 +30,7 @@ function StageClock({ startedAt, limit, interval }: {
     <div className="space-y-1">
       <p>{remaining === null ? 'Прошло' : 'Осталось'} <strong className="text-2xl tabular-nums">{formatClock(remaining ?? elapsed)}</strong></p>
       {intervalRemaining !== null && <p>До конца интервала: {formatClock(intervalRemaining)}</p>}
-      {remaining === 0 && <p role="status">Время этапа вышло</p>}
+      {remaining === 0 && <p role="status">Время этапа вышло. Проверьте показатели и завершите этап.</p>}
     </div>
   )
 }
@@ -97,26 +97,17 @@ export function WorkoutExecutionPage() {
           <StageClock key={current.complexId} startedAt={current.startedAt}
             limit={limit}
             interval={stage.complexFormat === 'EMOM' ? stage.intervalSeconds : null} />
-          {stage.rounds.map(round => (
-            <div key={round.id}>
-              <h3 className="font-bold">Раунд {round.position}</h3>
-              <ol className="list-decimal pl-5">
-                {round.exercises.map(exercise => (
-                  <li key={`${exercise.id}-${exercise.position}`}>
-                    {[exercise.name, ...exerciseParams(exercise)].join(' · ')}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          ))}
-          {resultId && execution.data.executionFinished === false && (
-            <StageForm key={`score-${resultId}-${current.complexId}`} format={stage.complexFormat}
+          {stage.targetRounds != null && <p>Цель: {stage.targetRounds} раундов</p>}
+          {resultId && execution.data.executionFinished === false ? (
+            <StageForm key={`score-${resultId}-${current.complexId}`} format={stage.complexFormat} rounds={stage.rounds}
               startedAt={current.startedAt} limit={limit}
               last={execution.data.complexes.at(-1)?.complexId === current.complexId}
               pending={complete.isPending} failed={complete.isError && complete.variables.score.complexId === current.complexId}
               onSubmit={score => complete.mutate({
                 resultId, score: { ...score, complexId: current.complexId },
               })} />
+          ) : (
+            <Alert type="warning" title="Черновик недоступен. Обновите страницу для продолжения." />
           )}
         </section>
       ) : (
