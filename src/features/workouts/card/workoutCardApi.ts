@@ -56,7 +56,7 @@ const workoutSchema = z.object({
   actions: z.object({ canEdit: z.boolean(), canDelete: z.boolean().default(false) })
     .catch({ canEdit: false, canDelete: false }).optional(),
   durationSec: optionalNumber,
-  instanceStatus: instanceStatusSchema.nullish(),
+  instanceStatus: instanceStatusSchema.optional(),
   complexes: z.array(complexSchema),
   materials: z.array(materialSchema).nullish().transform((materials) => materials ?? []),
 })
