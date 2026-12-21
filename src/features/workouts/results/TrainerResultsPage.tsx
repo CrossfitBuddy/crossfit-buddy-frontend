@@ -33,7 +33,7 @@ function StageResultsView({ data }: { data: StageResults }) {
       <WorkoutStageCard stage={data.stage} />
       {!supported && <p>Формат комплекса не предполагает фиксацию результатов</p>}
       {supported && !hasResults && <p role="status">По данному этапу пока нет результатов</p>}
-      {supported && data.athletes.length > 0 && (
+      {supported && hasResults && (
         <section aria-label="Результаты атлетов">
           <ul className="space-y-4">
             {data.athletes.map(({ athlete, result }) => (

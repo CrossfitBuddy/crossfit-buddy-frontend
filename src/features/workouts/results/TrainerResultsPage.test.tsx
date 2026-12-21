@@ -103,7 +103,7 @@ it('показывает сообщение об отсутствии резул
   expect(screen.getByRole('region', { name: 'Разминка' })).toHaveTextContent('1. Приседания')
 })
 
-it('оставляет список атлетов, когда на этапе ни у кого нет результата', async () => {
+it('скрывает список атлетов, когда на этапе ни у кого нет результата', async () => {
   const api = apiMock()
   vi.mocked(api.getByStage).mockResolvedValue({
     ...demoStageResults,
@@ -111,10 +111,7 @@ it('оставляет список атлетов, когда на этапе �
   })
   setup(api, stagePath)
   expect(await screen.findByText('По данному этапу пока нет результатов')).toBeInTheDocument()
-  const list = within(screen.getByRole('region', { name: 'Результаты атлетов' }))
-  expect(list.getByRole('heading', { name: 'Иван Иванов' })).toBeInTheDocument()
-  expect(list.getByRole('heading', { name: 'Анна Петрова' })).toBeInTheDocument()
-  expect(list.getAllByText('Результат не указан')).toHaveLength(2)
+  expect(screen.queryByRole('region', { name: 'Результаты атлетов' })).not.toBeInTheDocument()
 })
 
 it('у формата без фиксации показывает параметры и скрывает список результатов', async () => {
