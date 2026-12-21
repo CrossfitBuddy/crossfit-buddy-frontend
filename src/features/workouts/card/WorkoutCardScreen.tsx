@@ -8,6 +8,7 @@ import { WorkoutActions } from './WorkoutActions'
 import { WorkoutCard } from './WorkoutCard'
 import { getWorkoutErrorKind, workoutCardApi } from './workoutCardApi'
 import type { WorkoutCardApi } from './types'
+import { TrainerWorkoutCard } from '../results/TrainerWorkoutCard'
 
 type WorkoutCardScreenProps = {
   id: string
@@ -16,9 +17,10 @@ type WorkoutCardScreenProps = {
   onEdit?: () => void
   onDeleted?: () => void
   api?: WorkoutCardApi
+  isTrainer?: boolean
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, onDeleted, api = workoutCardApi }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, onDeleted, api = workoutCardApi, isTrainer = false }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -83,7 +85,9 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, on
 
   const sharedOwner = checkOwner && access.isSuccess && !access.isFetching && access.data
   return <>
-    <WorkoutCard workout={workout.data} />
+    {isTrainer
+      ? <TrainerWorkoutCard workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
+      : <WorkoutCard workout={workout.data} />}
     {accessError === 'unknown' && (
       <Button block loading={access.isFetching} onClick={() => void access.refetch()}>Повторить проверку доступа</Button>
     )}
