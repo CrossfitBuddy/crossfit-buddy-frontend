@@ -50,7 +50,8 @@ export function StageForm({ rounds = [], format, timerOrigin, limit, pending, fa
         {rounds.map(round => <RoundMetrics key={round.id} round={round} />)}
         {inputs.map(([name, label]) => (
           <label key={name} className="block">{label}
-            <input required name={name} type="number" inputMode="numeric" min="0" max="2147483647" step="1"
+            <input required name={name} type="number" inputMode="numeric" min="0" step="1"
+              max={name === 'completedMinutes' && limit != null ? Math.floor(limit / 60) : 2147483647}
               className="mt-1 block w-full rounded-lg border border-stone-400 p-2" />
           </label>
         ))}

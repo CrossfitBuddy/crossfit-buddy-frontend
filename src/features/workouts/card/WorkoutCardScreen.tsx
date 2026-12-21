@@ -86,7 +86,7 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, on
   const sharedOwner = checkOwner && access.isSuccess && !access.isFetching && access.data
   return <>
       {isAthlete && workout.data.instanceStatus && (
-        <WorkoutExecutionActions workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
+        <WorkoutExecutionActions key={`${accountKey}:${id}`} workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
       )}
     <WorkoutCard workout={workout.data} />
     {accessError === 'unknown' && (

@@ -5,6 +5,7 @@ import { getApiErrorCode, getApiErrorStatus } from '../../../api/session'
 import { workoutsListQueryKey } from '../workoutsQueryKeys'
 import type { WorkoutDetails } from '../card/types'
 import { workoutExecutionApi } from './workoutExecutionApi'
+import { useWorkoutRequestGuard } from './useWorkoutRequestGuard'
 
 export function WorkoutExecutionActions({ workout, accountKey, onSessionExpired }: {
   workout: WorkoutDetails
@@ -17,13 +18,15 @@ export function WorkoutExecutionActions({ workout, accountKey, onSessionExpired 
   const executionPath = `${cardPath}/execution`
 
   const action = useMutation({
+    onMutate: useWorkoutRequestGuard(accountKey, workout.id),
     mutationFn: async (operation: 'start' | 'cancel' | 'copy') => {
       if (operation === 'start') return { operation, execution: await workoutExecutionApi.start(workout.id) }
       if (operation === 'copy') return { operation, copiedId: await workoutExecutionApi.copy(workout.id) }
       await workoutExecutionApi.cancel(workout.id)
       return { operation }
     },
-    onSuccess: async result => {
+    onSuccess: async (result, _, isCurrent) => {
+      if (!isCurrent()) return
       const executionKey = ['workout-execution', accountKey, workout.id]
       const cardKey = ['workout-card', accountKey, workout.id]
       if (result.operation === 'start') {
@@ -39,10 +42,10 @@ export function WorkoutExecutionActions({ workout, accountKey, onSessionExpired 
         queryClient.invalidateQueries({ queryKey: workoutsListQueryKey }),
         queryClient.invalidateQueries({ queryKey: cardKey }),
       ])
-      if (result.operation === 'copy') navigate(`/workouts/${encodeURIComponent(result.copiedId)}`)
+      if (result.operation === 'copy' && isCurrent()) navigate(`/workouts/${encodeURIComponent(result.copiedId)}`)
     },
-    onError: (error) => {
-      if (getApiErrorStatus(error) === 401) onSessionExpired()
+    onError: (error, _, isCurrent) => {
+      if (isCurrent?.() && getApiErrorStatus(error) === 401) onSessionExpired()
     },
   })
 

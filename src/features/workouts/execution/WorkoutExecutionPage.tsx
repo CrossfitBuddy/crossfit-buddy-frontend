@@ -7,6 +7,7 @@ import { getApiErrorStatus } from '../../../api/session'
 import { formatClock } from '../card/workoutCardFormat'
 import { workoutCardApi } from '../card/workoutCardApi'
 import { StageForm } from './StageForm'
+import { useWorkoutRequestGuard } from './useWorkoutRequestGuard'
 import { stageElapsedSeconds, workoutExecutionApi, type StageScore } from './workoutExecutionApi'
 
 function StageClock({ timerOrigin, limit, interval }: {
@@ -58,18 +59,22 @@ export function WorkoutExecutionPage() {
     enabled, retry: false,
   })
   const complete = useMutation({
+    onMutate: useWorkoutRequestGuard(accountKey, workoutId),
     mutationFn: ({ resultId, score }: { resultId: string, score: StageScore }) =>
       workoutExecutionApi.completeStage(workoutId, resultId, score),
-    onSuccess: async data => {
+    onSuccess: async (data, _, isCurrent) => {
+      if (!isCurrent()) return
       await client.cancelQueries({ queryKey: executionKey })
-      client.setQueryData(executionKey, data)
+      if (isCurrent()) client.setQueryData(executionKey, data)
     },
-    onError: error => {
+    onError: (error, _, isCurrent) => {
+      if (!isCurrent?.()) return
+      if (getApiErrorStatus(error) === 401) signOut()
       if (getApiErrorStatus(error) === 409) void execution.refetch()
     },
     retry: false,
   })
-  const unauthorized = [complete.error, execution.error, workout.error].some(error => getApiErrorStatus(error) === 401)
+  const unauthorized = [execution.error, workout.error].some(error => getApiErrorStatus(error) === 401)
 
   useEffect(() => {
     if (unauthorized) signOut()
@@ -112,7 +117,7 @@ export function WorkoutExecutionPage() {
           <StageClock key={current.timerOrigin} timerOrigin={current.timerOrigin}
             limit={limit}
             interval={stage.complexFormat === 'EMOM' ? stage.intervalSeconds : null} />
-          {stage.targetRounds != null && <p>Цель: {stage.targetRounds} раундов</p>}
+          {stage.targetRounds != null && <p>Цель по раундам: {stage.targetRounds}</p>}
           {resultId && execution.data.executionFinished === false ? (
             <StageForm key={`score-${resultId}-${current.complexId}-${current.startedAt}`} format={stage.complexFormat} rounds={stage.rounds}
               timerOrigin={current.timerOrigin} limit={limit}

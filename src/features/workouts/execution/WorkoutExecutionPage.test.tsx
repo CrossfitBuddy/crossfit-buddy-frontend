@@ -12,7 +12,7 @@ import { StageForm } from './StageForm'
 vi.mock('../../../app/auth/useAuth', () => ({
   useAuth: () => ({ user: { id: 'athlete' }, activeRole: 'ATHLETE', signOut: vi.fn() }),
 }))
-vi.mock('../../../api/http', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock('../../../api/http', () => ({ ACCESS_TOKEN_KEY: 'accessToken', api: { get: vi.fn(), post: vi.fn() } }))
 
 const first = '907263d0-7026-4d34-a1d4-0ab2553b9ab2'
 const second = 'c3eaf177-9ea1-428d-bbd3-24776af48013'
@@ -98,6 +98,47 @@ it('не отправляет завершение на старый API', async
   openPage()
   await waitFor(() => expect(screen.getByText(/EMOM/)).toBeInTheDocument())
   expect(screen.queryByRole('button')).toBeNull()
+})
+
+it.each([600, 635])('при лимите %i с принимает не больше 10 полных минут EMOM', limit => {
+  const submit = vi.fn()
+  render(<StageForm format="EMOM" timerOrigin={0} limit={limit} pending={false} failed={false} last onSubmit={submit} />)
+  const minutes = screen.getByLabelText('Выполненные минуты')
+  for (const value of ['-1', '1.5', '11']) {
+    fireEvent.change(minutes, { target: { value } })
+    expect(minutes).toBeInvalid()
+    fireEvent.click(screen.getByRole('button'))
+  }
+  fireEvent.change(minutes, { target: { value: '10' } })
+  fireEvent.click(screen.getByRole('button'))
+  expect(submit).toHaveBeenCalledExactlyOnceWith({ completedMinutes: 10 })
+})
+
+it('не записывает позднее завершение этапа в кэш после выхода', async () => {
+  const client = new QueryClient()
+  let finish!: () => void
+  vi.mocked(api.get).mockResolvedValueOnce({ data: running })
+  vi.mocked(api.post).mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ data: finished })
+  }))
+  const page = openPage(client)
+  fireEvent.change(await screen.findByLabelText('Выполненные минуты'), { target: { value: '0' } })
+  fireEvent.click(screen.getByRole('button', { name: /начать следующий/ }))
+  await waitFor(() => expect(finish).toBeDefined())
+  page.unmount()
+  client.clear()
+  await act(async () => finish())
+  expect(client.getQueryCache().getAll()).toHaveLength(0)
+})
+
+it('синхронизирует текущий этап после конфликта с другой вкладкой', async () => {
+  vi.mocked(api.get).mockResolvedValueOnce({ data: running }).mockResolvedValueOnce({ data: finished })
+  vi.mocked(api.post).mockRejectedValueOnce({ isAxiosError: true, response: { status: 409 } })
+  openPage()
+  fireEvent.change(await screen.findByLabelText('Выполненные минуты'), { target: { value: '1' } })
+  fireEvent.click(screen.getByRole('button', { name: /начать следующий/ }))
+  await screen.findByText('Результат тренировки')
+  expect(screen.queryByText(/Не удалось завершить/)).toBeNull()
 })
 
 it.each([
