@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { api } from '../../../api/http'
+import { workoutCardApi } from '../card/workoutCardApi'
 import { WorkoutExecutionPage } from './WorkoutExecutionPage'
 import { catalogApi } from '../../exercises/catalogApi'
 import { StageForm } from './StageForm'
@@ -26,13 +27,34 @@ vi.mock('../card/workoutCardApi', () => ({
   ] }) },
 }))
 
-function openPage() {
-  return render(<QueryClientProvider client={new QueryClient()}>
+function openPage(client = new QueryClient()) {
+  return render(<QueryClientProvider client={client}>
     <MemoryRouter initialEntries={['/workouts/w']}>
       <Routes><Route path="/workouts/:workoutId" element={<WorkoutExecutionPage />} /></Routes>
     </MemoryRouter>
   </QueryClientProvider>)
 }
+
+it.each(['workout-execution', 'workout-card'])('сохраняет ввод при фоновом 503 и повторе %s', async key => {
+  const client = new QueryClient()
+  const data = { draft, complexes, currentComplexId: first, executionFinished: false }
+  vi.mocked(api.get).mockResolvedValueOnce({ data })
+  openPage(client)
+  const minutes = await screen.findByLabelText('Выполненные минуты')
+  fireEvent.change(minutes, { target: { value: '4' } })
+  const error = { isAxiosError: true, response: { status: 503 } }
+  const card = vi.spyOn(workoutCardApi, 'getWorkout')
+  if (key === 'workout-card') card.mockRejectedValueOnce(error)
+  else vi.mocked(api.get).mockRejectedValueOnce(error)
+  vi.mocked(api.get).mockResolvedValueOnce({ data })
+  await act(async () => { await client.refetchQueries({ queryKey: [key] }) })
+  const retry = await screen.findByRole('button', { name: 'Повторить' })
+  expect(screen.getByLabelText('Выполненные минуты')).toHaveValue(4)
+  fireEvent.click(retry)
+  await waitFor(() => expect(retry).not.toBeInTheDocument())
+  expect(screen.getByLabelText('Выполненные минуты')).toHaveValue(4)
+  card.mockRestore()
+})
 
 it('сохраняет ввод при ошибке, меняет этап по ответу и восстанавливает итог без отправки результата', async () => {
   vi.mocked(api.get).mockResolvedValueOnce({ data: { draft, complexes, currentComplexId: first, executionFinished: false } })

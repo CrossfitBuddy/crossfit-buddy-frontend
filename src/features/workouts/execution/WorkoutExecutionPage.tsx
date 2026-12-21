@@ -35,6 +35,11 @@ function StageClock({ startedAt, limit, interval }: {
   )
 }
 
+function isTemporaryError(error: unknown) {
+  const status = getApiErrorStatus(error)
+  return status == null || status >= 500
+}
+
 export function WorkoutExecutionPage() {
   const { workoutId = '' } = useParams()
   const { user, activeRole, signOut } = useAuth()
@@ -70,6 +75,13 @@ export function WorkoutExecutionPage() {
     if (unauthorized) signOut()
   }, [unauthorized, signOut])
 
+  const blockingError = [workout, execution].some(query => query.isError && !isTemporaryError(query.error))
+  const refreshFailed = workout.isRefetchError || execution.isRefetchError
+  const retry = (
+    <Button loading={workout.isFetching || execution.isFetching}
+      onClick={() => { void workout.refetch(); void execution.refetch() }}>Повторить</Button>
+  )
+
   const current = execution.data?.complexes.find(complex => complex.complexId === execution.data?.currentComplexId)
   const stage = workout.data?.stages.find(item => item.id === current?.complexId)
   const resultId = execution.data?.draft?.resultId
@@ -80,11 +92,14 @@ export function WorkoutExecutionPage() {
     <main className="space-y-4 p-6">
       <Link to={cardPath} className="font-bold text-lime-800">К карточке тренировки</Link>
       <h1 className="text-2xl font-black">Выполнение тренировки</h1>
+      {refreshFailed && workout.data && execution.data && !blockingError && (
+        <Alert type="warning" showIcon title="Не удалось обновить данные. Показаны последние полученные данные."
+          action={retry} />
+      )}
       {workout.isPending || execution.isPending ? (
         <p role="status">Загрузка выполнения…</p>
-      ) : workout.isError || execution.isError ? (
-        <Alert type="error" showIcon title="Не удалось загрузить выполнение тренировки"
-          action={<Button onClick={() => { void workout.refetch(); void execution.refetch() }}>Повторить</Button>} />
+      ) : !workout.data || !execution.data || blockingError ? (
+        <Alert type="error" showIcon title="Не удалось загрузить выполнение тренировки" action={retry} />
       ) : execution.data.executionFinished ? (
         <section className="space-y-3 rounded-2xl bg-white p-4">
           <h2 className="text-xl font-bold">Результат тренировки</h2>
