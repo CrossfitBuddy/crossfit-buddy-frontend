@@ -3,9 +3,17 @@ import { api } from '../../../api/http'
 
 const complexExecutionSchema = z.object({
   complexId: z.uuid(),
-  startedAt: z.iso.datetime({ offset: true }).nullish(),
+  elapsedSeconds: z.number().int().nonnegative().nullish(),
   timeLimitSeconds: z.number().int().positive().nullish(),
-})
+}).transform(({ elapsedSeconds, ...complex }) => ({
+  ...complex,
+  // Привязываем время сервера к монотонным часам сразу при получении ответа.
+  timerOrigin: elapsedSeconds == null ? null : performance.now() - elapsedSeconds * 1000,
+}))
+
+export function stageElapsedSeconds(timerOrigin: number, now: number) {
+  return Math.max(0, Math.floor((now - timerOrigin) / 1000))
+}
 
 export type StageScore = {
   complexId: string
@@ -36,7 +44,8 @@ const workoutPath = (id: string) => `/v1/workouts/${encodeURIComponent(id)}`
 
 export const workoutExecutionApi = {
   async start(id: string) {
-    await api.post(`${workoutPath(id)}/execution`)
+    const { data } = await api.post<unknown>(`${workoutPath(id)}/execution`)
+    return executionSchema.parse(data)
   },
   async get(id: string, signal?: AbortSignal) {
     const { data } = await api.get<unknown>(`${workoutPath(id)}/execution`, { signal })

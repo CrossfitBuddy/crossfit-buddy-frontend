@@ -7,20 +7,20 @@ import { getApiErrorStatus } from '../../../api/session'
 import { formatClock } from '../card/workoutCardFormat'
 import { workoutCardApi } from '../card/workoutCardApi'
 import { StageForm } from './StageForm'
-import { workoutExecutionApi, type StageScore } from './workoutExecutionApi'
+import { stageElapsedSeconds, workoutExecutionApi, type StageScore } from './workoutExecutionApi'
 
-function StageClock({ startedAt, limit, interval }: {
-  startedAt: string
+function StageClock({ timerOrigin, limit, interval }: {
+  timerOrigin: number
   limit?: number | null
   interval?: number | null
 }) {
-  const [now, setNow] = useState(Date.now)
+  const [now, setNow] = useState(() => performance.now())
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 250)
+    const timer = window.setInterval(() => setNow(performance.now()), 250)
     return () => window.clearInterval(timer)
   }, [])
 
-  const elapsed = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000))
+  const elapsed = stageElapsedSeconds(timerOrigin, now)
   const remaining = limit == null ? null : Math.max(0, limit - elapsed)
   const intervalRemaining = interval && interval > 0 && remaining !== 0
     ? Math.min(interval - elapsed % interval, remaining ?? interval)
@@ -106,16 +106,16 @@ export function WorkoutExecutionPage() {
           <p>Все этапы завершены. Показатели сохранены в черновике.</p>
           <p>Итог пока не отправлен. Форма сохранения результата ещё недоступна.</p>
         </section>
-      ) : stage && current?.startedAt ? (
+      ) : stage && current?.timerOrigin != null ? (
         <section className="space-y-3 rounded-2xl bg-white p-4">
           <h2 className="text-xl font-bold">{stage.format} · {stage.complexFormat}</h2>
-          <StageClock key={current.complexId} startedAt={current.startedAt}
+          <StageClock key={current.timerOrigin} timerOrigin={current.timerOrigin}
             limit={limit}
             interval={stage.complexFormat === 'EMOM' ? stage.intervalSeconds : null} />
           {stage.targetRounds != null && <p>Цель: {stage.targetRounds} раундов</p>}
           {resultId && execution.data.executionFinished === false ? (
             <StageForm key={`score-${resultId}-${current.complexId}`} format={stage.complexFormat} rounds={stage.rounds}
-              startedAt={current.startedAt} limit={limit}
+              timerOrigin={current.timerOrigin} limit={limit}
               last={execution.data.complexes.at(-1)?.complexId === current.complexId}
               pending={complete.isPending} failed={complete.isError && complete.variables.score.complexId === current.complexId}
               onSubmit={score => complete.mutate({

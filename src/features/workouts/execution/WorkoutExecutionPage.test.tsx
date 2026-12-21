@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, it, vi } from 'vitest'
 import { api } from '../../../api/http'
 import { workoutCardApi } from '../card/workoutCardApi'
+import { WorkoutExecutionActions } from './WorkoutExecutionActions'
 import { WorkoutExecutionPage } from './WorkoutExecutionPage'
 import { catalogApi } from '../../exercises/catalogApi'
 import { StageForm } from './StageForm'
@@ -16,8 +17,8 @@ vi.mock('../../../api/http', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
 const first = '907263d0-7026-4d34-a1d4-0ab2553b9ab2'
 const second = 'c3eaf177-9ea1-428d-bbd3-24776af48013'
 const resultId = 'c67df8fb-46d3-4f3e-a389-e2e658b01dff'
-const startedAt = new Date().toISOString()
-const complexes = [first, second].map(complexId => ({ complexId, startedAt }))
+const startedAt = '2020-01-01T00:00:00Z'
+const complexes = [first, second].map(complexId => ({ complexId, startedAt, elapsedSeconds: 7 }))
 const draft = { resultId, complexes: [] }
 const finished = { draft, complexes, currentComplexId: null, executionFinished: true }
 vi.mock('../card/workoutCardApi', () => ({
@@ -99,7 +100,7 @@ it.each([
   ['TABATA', { totalRepetitions: 23 }],
 ] as const)('передаёт только показатели %s и учитывает лимит', (format, expected) => {
   const submit = vi.fn()
-  render(<StageForm format={format} startedAt={new Date(Date.now() - 60000).toISOString()}
+  render(<StageForm format={format} timerOrigin={performance.now() - 60000}
     limit={30} pending={false} failed={false} last onSubmit={submit} />)
   if (format === 'TABATA') fireEvent.change(screen.getByLabelText('Всего повторений'), { target: { value: '23' } })
   fireEvent.click(screen.getByRole('button'))
@@ -120,7 +121,7 @@ it('различает повторы раунда, сохраняет ноль 
     weightKg: null, durationSeconds: null, distanceMeters: null, heightCm: null, notes: null,
   }
   render(<QueryClientProvider client={new QueryClient()}>
-    <StageForm format="FREE" startedAt={startedAt} pending={false} failed={false} last onSubmit={submit}
+    <StageForm format="FREE" timerOrigin={performance.now()} pending={false} failed={false} last onSubmit={submit}
       rounds={[{ id: 'round', position: 1, repeatCount: 2, exercises: [exercise] }]} />
   </QueryClientProvider>)
   const reps = await screen.findByLabelText(/Повторения/)
@@ -135,4 +136,70 @@ it('различает повторы раунда, сохраняет ноль 
     { roundId: 'round', iteration: 2, exercises: [{ roundExerciseId: 'item', metricValues: [{ metricId: 'weight', value: 12.5 }] }] },
   ] })
   details.mockRestore()
+})
+
+it('показывает таймер из ответа старта, пока карточка и выполнение обновляются в фоне', async () => {
+  const client = new QueryClient()
+  const workout = {
+    id: 'w', title: 'Тест', status: 'READY', instanceStatus: 'NEW' as const,
+    description: null, durationSeconds: null, materials: [],
+    stages: [{
+      id: first, format: 'WOD', complexFormat: 'FOR_TIME', timeLimitSeconds: 60,
+      intervalSeconds: null, targetRounds: 1, rounds: [],
+    }],
+  }
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  const card = vi.spyOn(workoutCardApi, 'getWorkout').mockImplementationOnce(() => new Promise(() => {}))
+  try {
+    vi.mocked(api.get).mockImplementationOnce(() => new Promise(() => {}))
+    vi.mocked(api.post).mockResolvedValueOnce({ data: {
+      draft, currentComplexId: first, executionFinished: false, complexes: [complexes[0]],
+    } }).mockResolvedValueOnce({ data: finished })
+    render(<QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/workouts/w']}>
+        <Routes>
+          <Route path="/workouts/:workoutId" element={
+            <WorkoutExecutionActions workout={workout} accountKey="athlete:ATHLETE" onSessionExpired={vi.fn()} />
+          } />
+          <Route path="/workouts/:workoutId/execution" element={<WorkoutExecutionPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Начать тренировку' }))
+    await screen.findByText('0:53')
+    expect(card).toHaveBeenCalled()
+    expect(screen.queryByText(/Время этапа вышло/)).toBeNull()
+    clock.mockReturnValue(4000)
+    await screen.findByText('0:50')
+    fireEvent.click(screen.getByRole('button', { name: /открыть результат/ }))
+    await screen.findByText('Результат тренировки')
+    expect(api.post).toHaveBeenLastCalledWith(`/v1/workouts/w/execution/result/${resultId}/stages/complete`, {
+      complexId: first, elapsedSeconds: 10, rx: false,
+    })
+  } finally {
+    card.mockRestore()
+    clock.mockRestore()
+  }
+})
+
+it('синхронизирует таймер при продолжении и получает время следующего этапа без нового старта', async () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  try {
+    const data = { draft, currentComplexId: first, executionFinished: false, complexes }
+    vi.mocked(api.get).mockResolvedValueOnce({ data })
+    vi.mocked(api.post).mockClear().mockResolvedValueOnce({ data: {
+      ...data, currentComplexId: second,
+      complexes: [complexes[0], { complexId: second, elapsedSeconds: 0, timeLimitSeconds: 90 }],
+    } })
+    openPage()
+    await screen.findByText('0:07')
+    fireEvent.change(screen.getByLabelText('Выполненные минуты'), { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: /начать следующий/ }))
+    await screen.findByText('1:30')
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(`/v1/workouts/w/execution/result/${resultId}/stages/complete`, {
+      complexId: first, completedMinutes: 1,
+    })
+  } finally {
+    clock.mockRestore()
+  }
 })

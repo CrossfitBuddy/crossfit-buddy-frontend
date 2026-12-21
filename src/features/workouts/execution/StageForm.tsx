@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import type { WorkoutRound } from '../card/types'
 import { RoundMetrics } from './RoundMetrics'
 import { readRounds } from './readRounds'
-import type { StageScore } from './workoutExecutionApi'
+import { stageElapsedSeconds, type StageScore } from './workoutExecutionApi'
 
 const fields = {
   AMRAP: { completedRounds: 'Полные раунды', additionalRepetitions: 'Дополнительные повторения' },
@@ -13,17 +13,17 @@ const fields = {
   FOR_TIME: {},
 }
 
-export function StageForm({ rounds = [], format, startedAt, limit, pending, failed, last, onSubmit }: {
+export function StageForm({ rounds = [], format, timerOrigin, limit, pending, failed, last, onSubmit }: {
   rounds?: WorkoutRound[]
   format: string
-  startedAt: string
+  timerOrigin: number
   limit?: number | null
   pending: boolean
   failed: boolean
   last: boolean
   onSubmit: (score: Omit<StageScore, 'complexId'>) => void
 }) {
-  const finishTime = useRef<number | null>(null)
+  const finishedSeconds = useRef<number | null>(null)
   if (!Object.hasOwn(fields, format)) return <p>Неизвестный формат этапа.</p>
   const inputs = Object.entries(fields[format as keyof typeof fields])
   const showRx = format === 'AMRAP' || format === 'FOR_TIME'
@@ -33,8 +33,8 @@ export function StageForm({ rounds = [], format, startedAt, limit, pending, fail
       if (pending) return
       const values = new FormData(event.currentTarget)
       // Повтор после ошибки сети не должен увеличивать время результата.
-      finishTime.current ??= Date.now()
-      const elapsed = Math.max(0, Math.floor((finishTime.current - Date.parse(startedAt)) / 1000))
+      finishedSeconds.current ??= stageElapsedSeconds(timerOrigin, performance.now())
+      const elapsed = finishedSeconds.current
       const scores = readRounds(values, rounds)
       onSubmit({
         ...(scores.length && { rounds: scores }),

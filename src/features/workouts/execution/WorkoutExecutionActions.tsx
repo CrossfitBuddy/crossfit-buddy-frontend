@@ -18,19 +18,28 @@ export function WorkoutExecutionActions({ workout, accountKey, onSessionExpired 
 
   const action = useMutation({
     mutationFn: async (operation: 'start' | 'cancel' | 'copy') => {
-      if (operation === 'copy') return workoutExecutionApi.copy(workout.id)
-      await workoutExecutionApi[operation](workout.id)
+      if (operation === 'start') return { operation, execution: await workoutExecutionApi.start(workout.id) }
+      if (operation === 'copy') return { operation, copiedId: await workoutExecutionApi.copy(workout.id) }
+      await workoutExecutionApi.cancel(workout.id)
+      return { operation }
     },
-    onSuccess: async (copiedId, operation) => {
-      if (operation !== 'copy') {
-        queryClient.removeQueries({ queryKey: ['workout-execution', accountKey, workout.id] })
+    onSuccess: async result => {
+      const executionKey = ['workout-execution', accountKey, workout.id]
+      const cardKey = ['workout-card', accountKey, workout.id]
+      if (result.operation === 'start') {
+        queryClient.setQueryData(executionKey, result.execution)
+        queryClient.setQueryData(cardKey, { ...workout, instanceStatus: 'IN_PROGRESS' })
+        // Экран сразу использует ответ старта и сам обновляет карточку в фоне.
+        navigate(executionPath)
+        void queryClient.invalidateQueries({ queryKey: workoutsListQueryKey })
+        return
       }
+      if (result.operation === 'cancel') queryClient.removeQueries({ queryKey: executionKey })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: workoutsListQueryKey }),
-        queryClient.invalidateQueries({ queryKey: ['workout-card', accountKey, workout.id] }),
+        queryClient.invalidateQueries({ queryKey: cardKey }),
       ])
-      if (copiedId) navigate(`/workouts/${encodeURIComponent(copiedId)}`)
-      if (operation === 'start') navigate(executionPath)
+      if (result.operation === 'copy') navigate(`/workouts/${encodeURIComponent(result.copiedId)}`)
     },
     onError: (error) => {
       if (getApiErrorStatus(error) === 401) onSessionExpired()
