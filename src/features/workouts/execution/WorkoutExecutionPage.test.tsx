@@ -17,10 +17,17 @@ vi.mock('../../../api/http', () => ({ api: { get: vi.fn(), post: vi.fn() } }))
 const first = '907263d0-7026-4d34-a1d4-0ab2553b9ab2'
 const second = 'c3eaf177-9ea1-428d-bbd3-24776af48013'
 const resultId = 'c67df8fb-46d3-4f3e-a389-e2e658b01dff'
-const startedAt = '2020-01-01T00:00:00Z'
-const complexes = [first, second].map(complexId => ({ complexId, startedAt, elapsedSeconds: 7 }))
-const draft = { resultId, complexes: [] }
+const startedAt = new Date().toISOString()
+const complexes = [first, second].map(complexId => ({ complexId, startedAt }))
+const draft = { resultId, status: 'DRAFT', complexes: [] }
 const finished = { draft, complexes, currentComplexId: null, executionFinished: true }
+// Время устройства опережает сервер. Таймер должен опираться только на elapsedSeconds.
+const active = { complexId: first, startedAt: '2020-01-01T00:00:00Z', elapsedSeconds: 7 }
+const running = {
+  draft, currentComplexId: first, executionFinished: false,
+  complexes: [active, { complexId: second, startedAt: null, elapsedSeconds: null }],
+}
+
 vi.mock('../card/workoutCardApi', () => ({
   workoutCardApi: { getWorkout: async () => ({ stages: [
     { id: first, complexFormat: 'EMOM', rounds: [] },
@@ -38,8 +45,7 @@ function openPage(client = new QueryClient()) {
 
 it.each(['workout-execution', 'workout-card'])('сохраняет ввод при фоновом 503 и повторе %s', async key => {
   const client = new QueryClient()
-  const data = { draft, complexes, currentComplexId: first, executionFinished: false }
-  vi.mocked(api.get).mockResolvedValueOnce({ data })
+  vi.mocked(api.get).mockResolvedValueOnce({ data: running })
   openPage(client)
   const minutes = await screen.findByLabelText('Выполненные минуты')
   fireEvent.change(minutes, { target: { value: '4' } })
@@ -47,7 +53,7 @@ it.each(['workout-execution', 'workout-card'])('сохраняет ввод пр
   const card = vi.spyOn(workoutCardApi, 'getWorkout')
   if (key === 'workout-card') card.mockRejectedValueOnce(error)
   else vi.mocked(api.get).mockRejectedValueOnce(error)
-  vi.mocked(api.get).mockResolvedValueOnce({ data })
+  vi.mocked(api.get).mockResolvedValueOnce({ data: running })
   await act(async () => { await client.refetchQueries({ queryKey: [key] }) })
   const retry = await screen.findByRole('button', { name: 'Повторить' })
   expect(screen.getByLabelText('Выполненные минуты')).toHaveValue(4)
@@ -58,10 +64,10 @@ it.each(['workout-execution', 'workout-card'])('сохраняет ввод пр
 })
 
 it('сохраняет ввод при ошибке, меняет этап по ответу и восстанавливает итог без отправки результата', async () => {
-  vi.mocked(api.get).mockResolvedValueOnce({ data: { draft, complexes, currentComplexId: first, executionFinished: false } })
+  vi.mocked(api.get).mockResolvedValueOnce({ data: running })
     .mockResolvedValueOnce({ data: finished })
   vi.mocked(api.post).mockRejectedValueOnce(new Error('offline'))
-    .mockResolvedValueOnce({ data: { draft, complexes, currentComplexId: second, executionFinished: false } })
+    .mockResolvedValueOnce({ data: { ...running, currentComplexId: second, complexes: [active, { ...active, complexId: second }] } })
     .mockResolvedValueOnce({ data: finished })
   const page = openPage()
   const minutes = await screen.findByLabelText('Выполненные минуты')
@@ -88,7 +94,7 @@ it('сохраняет ввод при ошибке, меняет этап по 
 })
 
 it('не отправляет завершение на старый API', async () => {
-  vi.mocked(api.get).mockResolvedValueOnce({ data: { draft, complexes, currentComplexId: first } })
+  vi.mocked(api.get).mockResolvedValueOnce({ data: { ...running, executionFinished: undefined } })
   openPage()
   await waitFor(() => expect(screen.getByText(/EMOM/)).toBeInTheDocument())
   expect(screen.queryByRole('button')).toBeNull()
@@ -153,7 +159,7 @@ it('показывает таймер из ответа старта, пока �
   try {
     vi.mocked(api.get).mockImplementationOnce(() => new Promise(() => {}))
     vi.mocked(api.post).mockResolvedValueOnce({ data: {
-      draft, currentComplexId: first, executionFinished: false, complexes: [complexes[0]],
+      ...running, complexes: [active],
     } }).mockResolvedValueOnce({ data: finished })
     render(<QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/workouts/w']}>
@@ -185,11 +191,10 @@ it('показывает таймер из ответа старта, пока �
 it('синхронизирует таймер при продолжении и получает время следующего этапа без нового старта', async () => {
   const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
   try {
-    const data = { draft, currentComplexId: first, executionFinished: false, complexes }
-    vi.mocked(api.get).mockResolvedValueOnce({ data })
+    vi.mocked(api.get).mockResolvedValueOnce({ data: running })
     vi.mocked(api.post).mockClear().mockResolvedValueOnce({ data: {
-      ...data, currentComplexId: second,
-      complexes: [complexes[0], { complexId: second, elapsedSeconds: 0, timeLimitSeconds: 90 }],
+      ...running, currentComplexId: second,
+      complexes: [active, { complexId: second, startedAt, elapsedSeconds: 0, timeLimitSeconds: 90 }],
     } })
     openPage()
     await screen.findByText('0:07')

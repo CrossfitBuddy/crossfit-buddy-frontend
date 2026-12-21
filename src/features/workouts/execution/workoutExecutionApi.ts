@@ -3,13 +3,14 @@ import { api } from '../../../api/http'
 
 const complexExecutionSchema = z.object({
   complexId: z.uuid(),
+  startedAt: z.iso.datetime({ offset: true }).nullish(),
   elapsedSeconds: z.number().int().nonnegative().nullish(),
   timeLimitSeconds: z.number().int().positive().nullish(),
-}).transform(({ elapsedSeconds, ...complex }) => ({
-  ...complex,
-  // Привязываем время сервера к монотонным часам сразу при получении ответа.
-  timerOrigin: elapsedSeconds == null ? null : performance.now() - elapsedSeconds * 1000,
-}))
+}).transform(({ elapsedSeconds, ...complex }) => {
+  // У ожидающих этапов сервер не возвращает время выполнения.
+  if (elapsedSeconds == null) return { ...complex, startedAt: null, timerOrigin: null }
+  return { ...complex, timerOrigin: performance.now() - elapsedSeconds * 1000 }
+})
 
 export function stageElapsedSeconds(timerOrigin: number, now: number) {
   return Math.max(0, Math.floor((now - timerOrigin) / 1000))

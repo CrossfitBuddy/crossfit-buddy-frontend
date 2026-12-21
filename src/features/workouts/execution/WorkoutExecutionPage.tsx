@@ -106,7 +106,7 @@ export function WorkoutExecutionPage() {
           <p>Все этапы завершены. Показатели сохранены в черновике.</p>
           <p>Итог пока не отправлен. Форма сохранения результата ещё недоступна.</p>
         </section>
-      ) : stage && current?.timerOrigin != null ? (
+      ) : stage && current?.startedAt ? (
         <section className="space-y-3 rounded-2xl bg-white p-4">
           <h2 className="text-xl font-bold">{stage.format} · {stage.complexFormat}</h2>
           <StageClock key={current.timerOrigin} timerOrigin={current.timerOrigin}
@@ -114,7 +114,7 @@ export function WorkoutExecutionPage() {
             interval={stage.complexFormat === 'EMOM' ? stage.intervalSeconds : null} />
           {stage.targetRounds != null && <p>Цель: {stage.targetRounds} раундов</p>}
           {resultId && execution.data.executionFinished === false ? (
-            <StageForm key={`score-${resultId}-${current.complexId}`} format={stage.complexFormat} rounds={stage.rounds}
+            <StageForm key={`score-${resultId}-${current.complexId}-${current.startedAt}`} format={stage.complexFormat} rounds={stage.rounds}
               timerOrigin={current.timerOrigin} limit={limit}
               last={execution.data.complexes.at(-1)?.complexId === current.complexId}
               pending={complete.isPending} failed={complete.isError && complete.variables.score.complexId === current.complexId}
