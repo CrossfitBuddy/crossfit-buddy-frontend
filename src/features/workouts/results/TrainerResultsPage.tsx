@@ -31,9 +31,10 @@ function StageResultsView({ data }: { data: StageResults }) {
   return (
     <div className="space-y-5">
       <WorkoutStageCard stage={data.stage} />
-      {!supported ? <p>Формат комплекса не предполагает фиксацию результатов</p>
-        : !hasResults ? <div role="status"><p>По данному этапу пока нет результатов</p></div>
-        : <section aria-label="Результаты атлетов">
+      {!supported && <p>Формат комплекса не предполагает фиксацию результатов</p>}
+      {supported && !hasResults && <p role="status">По данному этапу пока нет результатов</p>}
+      {supported && data.athletes.length > 0 && (
+        <section aria-label="Результаты атлетов">
           <ul className="space-y-4">
             {data.athletes.map(({ athlete, result }) => (
               <li key={athlete.id} className="space-y-4 rounded-2xl bg-white p-4">
@@ -43,7 +44,8 @@ function StageResultsView({ data }: { data: StageResults }) {
               </li>
             ))}
           </ul>
-        </section>}
+        </section>
+      )}
     </div>
   )
 }

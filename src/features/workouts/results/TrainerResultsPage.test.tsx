@@ -94,13 +94,27 @@ it('в режиме этапа показывает сохранённые ре�
   expect(api.getByStage).toHaveBeenCalledWith(workoutId, stageId, expect.any(AbortSignal))
 })
 
-it.each(['empty', 'all-missing'] as const)('если результатов этапа нет (%s), скрывает список атлетов', async mode => {
+it('показывает сообщение об отсутствии результатов для этапа без атлетов', async () => {
   const api = apiMock()
-  vi.mocked(api.getByStage).mockResolvedValue({ ...demoStageResults, athletes: mode === 'empty' ? [] : demoStageResults.athletes.map(entry => ({ ...entry, result: { status: 'missing' } })) })
+  vi.mocked(api.getByStage).mockResolvedValue({ ...demoStageResults, athletes: [] })
   setup(api, stagePath)
   expect(await screen.findByText('По данному этапу пока нет результатов')).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Результаты атлетов' })).not.toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Разминка' })).toHaveTextContent('1. Приседания')
+})
+
+it('оставляет список атлетов, когда на этапе ни у кого нет результата', async () => {
+  const api = apiMock()
+  vi.mocked(api.getByStage).mockResolvedValue({
+    ...demoStageResults,
+    athletes: demoStageResults.athletes.map(entry => ({ ...entry, result: { status: 'missing' } })),
+  })
+  setup(api, stagePath)
+  expect(await screen.findByText('По данному этапу пока нет результатов')).toBeInTheDocument()
+  const list = within(screen.getByRole('region', { name: 'Результаты атлетов' }))
+  expect(list.getByRole('heading', { name: 'Иван Иванов' })).toBeInTheDocument()
+  expect(list.getByRole('heading', { name: 'Анна Петрова' })).toBeInTheDocument()
+  expect(list.getAllByText('Результат не указан')).toHaveLength(2)
 })
 
 it('у формата без фиксации показывает параметры и скрывает список результатов', async () => {
@@ -250,6 +264,33 @@ it('использует реальные пути #19554 и дополняет 
   expect(screen.getByText('Анна Петрова')).toBeInTheDocument()
   expect(get).toHaveBeenCalledWith(byAthlete, { signal: expect.any(AbortSignal) })
   expect(get).toHaveBeenCalledWith(byStage, { signal: expect.any(AbortSignal) })
+})
+
+it('показывает сохранённые результаты EMOM, даже если у другого атлета в черновике нет минут', async () => {
+  const stage = demoWorkout.stages[1]
+  vi.spyOn(http, 'get').mockImplementation(async path => {
+    if (path === `/v1/trainers/workouts/${workoutId}/complexes/${stage.id}/results`) return { data: {
+      workoutId,
+      complexId: stage.id,
+      format: 'EMOM',
+      athletes: [
+        { athleteId, athleteName: 'Иван Иванов', status: 'COMPLETED', result: { completedMinutes: 0 } },
+        { athleteId: 'other', athleteName: 'Анна Петрова', status: 'COMPLETED', result: { elapsedSeconds: 240 } },
+      ],
+    } }
+    if (path === `/v1/workouts/${workoutId}`) return { data: {
+      id: workoutId, title: demoWorkout.title, complexes: [{ ...stage, workoutStage: stage.format }],
+    } }
+    throw new Error(`Unexpected GET ${path}`)
+  })
+
+  setup(trainerResultsApi, stageResultsPath(workoutId, stage.id))
+  const rows = within(await screen.findByRole('region', { name: 'Результаты атлетов' })).getAllByRole('listitem')
+  expect(rows[0]).toHaveTextContent('Иван Иванов')
+  expect(rows[0]).toHaveTextContent('Полностью выполнено минут: 0')
+  expect(rows[1]).toHaveTextContent('Анна Петрова')
+  expect(rows[1]).toHaveTextContent('Результат не указан')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
 it('не подменяет сбой API пустыми результатами или демонстрационными данными', async () => {

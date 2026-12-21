@@ -49,8 +49,7 @@ function toAthlete({ athleteId, athleteName, gender, age }: z.infer<typeof athle
 
 function toResult(format: z.infer<typeof formatSchema>, { status, result }: z.infer<typeof resultFields>): StageResult {
   if (status === 'NOT_APPLICABLE' || format === 'FREE') return { status: 'not-supported' }
-  if (status === 'NO_RESULT') return { status: 'missing' }
-  if (result == null) throw invalidResult()
+  if (status === 'NO_RESULT' || result == null) return { status: 'missing' }
 
   const rx = result.performedAsPrescribed ?? null
   if (format === 'AMRAP' && result.completedRounds != null) {
@@ -65,7 +64,8 @@ function toResult(format: z.infer<typeof formatSchema>, { status, result }: z.in
   if (format === 'TABATA' && result.totalReps != null) {
     return { status: 'recorded', value: { format, totalReps: result.totalReps } }
   }
-  throw invalidResult()
+  // A completed stage can still lack the result value for its format in a draft.
+  return { status: 'missing' }
 }
 
 function findStage(workout: WorkoutDetails, { complexId, format }: z.infer<typeof stageFields>) {
