@@ -6,6 +6,7 @@ import { startNewWorkoutDraft } from './workoutDraft'
 import { getApiErrorStatus } from '../../api/session'
 import { useAuth } from '../../app/auth/useAuth'
 import { WorkoutCardScreen } from './card/WorkoutCardScreen'
+import { instanceStatusLabels } from './execution/instanceStatus'
 import { sources, statuses, workoutsApi, type Workout, type WorkoutFilters } from './workoutsApi'
 
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
@@ -20,7 +21,14 @@ function WorkoutInfo({ workout }: { workout: Workout }) {
     <>
       <div className="flex flex-wrap gap-2 text-xs font-bold">
         <span className={`rounded-full px-3 py-1 ${sourceColors[workout.source]}`}>{sources[workout.source]}</span>
-        <span className="rounded-full bg-stone-100 px-3 py-1 text-stone-700">{statuses[workout.status]}</span>
+        <span className="rounded-full bg-stone-100 px-3 py-1 text-stone-700">
+          Тренировка · {statuses[workout.status]}
+        </span>
+        {workout.instanceStatus && (
+          <span className="rounded-full bg-blue-50 px-3 py-1 text-blue-900">
+            Моё выполнение · {instanceStatusLabels[workout.instanceStatus]}
+          </span>
+        )}
       </div>
       <h2 className="mt-3 text-lg font-bold">{workout.title?.trim() || 'Тренировка без названия'}</h2>
       <p className="text-sm text-stone-600">
@@ -96,7 +104,10 @@ function WorkoutList() {
       </label>
       <div className="grid grid-cols-2 gap-3">
         <Filter label="Источник" value={filters.source} options={sources} onChange={(source) => changeFilters({ source })} />
-        <Filter label="Статус" value={filters.status} options={statuses} onChange={(status) => changeFilters({ status })} />
+        <Filter label="Статус тренировки" value={filters.status} options={statuses} onChange={(status) => changeFilters({ status })} />
+        {activeRole === 'ATHLETE' && (
+          <p className="col-span-2 text-sm text-stone-600">Фильтр по статусу тренировки не учитывает ваше выполнение.</p>
+        )}
         <fieldset className="col-span-2 grid grid-cols-2 gap-3">
           <legend className="mb-1 text-sm font-semibold">Дата проведения (UTC)</legend>
           <label className="grid min-w-0 gap-1 text-sm">
@@ -175,6 +186,7 @@ export function WorkoutsPage() {
             </Link>
             {user && activeRole && (
               <WorkoutCardScreen id={workoutId} accountKey={`${user.id}:${activeRole}`} onSessionExpired={signOut}
+                isAthlete={activeRole === 'ATHLETE'}
                 onEdit={activeRole === 'ATHLETE' ? () => navigate(`/workouts/${workoutId}/edit`) : undefined}
                 onDeleted={() => navigate(backTo, { replace: true, state: { workoutDeleted: true } })} />
             )}

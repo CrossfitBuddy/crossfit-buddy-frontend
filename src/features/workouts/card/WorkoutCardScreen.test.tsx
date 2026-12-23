@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError } from 'axios'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { WorkoutCardScreen } from './WorkoutCardScreen'
 import type { WorkoutCardApi, WorkoutDetails } from './types'
@@ -61,6 +62,28 @@ function renderCard(api: WorkoutCardApi, onSessionExpired = vi.fn()) {
 }
 
 describe('Карточка тренировки', () => {
+  it('убирает действия выполнения, когда после обновления у атлета нет экземпляра', async () => {
+    const client = new QueryClient()
+    const planned = { ...workout, type: 'OWN', status: 'READY', instanceStatus: 'NEW' } as const
+    const getWorkout = vi.fn()
+      .mockResolvedValueOnce(planned)
+      .mockResolvedValueOnce({ ...planned, title: 'Обновлённая тренировка', instanceStatus: null })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <WorkoutCardScreen id="w1" accountKey="user:ATHLETE" isAthlete api={{ getWorkout }}
+            onSessionExpired={vi.fn()} onEdit={vi.fn()} onDeleted={vi.fn()} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByRole('button', { name: 'Начать тренировку' })
+    await act(async () => { await client.refetchQueries({ queryKey: ['workout-card'] }) })
+    await screen.findByText('Обновлённая тренировка')
+    expect(screen.queryByRole('button', { name: 'Начать тренировку' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Скопировать тренировку' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Редактировать' })).toBeEnabled()
+  })
+
   it('показывает название, формат, длительность, этапы, раунды и упражнения', async () => {
     renderCard({ getWorkout: vi.fn().mockResolvedValue(workout) })
 

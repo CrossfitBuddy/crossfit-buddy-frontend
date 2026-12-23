@@ -46,8 +46,8 @@ it('использует серверные права и передаёт пе�
 
 it.each([
   { type: 'OWN' as const, actions: undefined },
-  { type: 'SHARED' as const, status: 'READY', instanceStatus: 'NEW', actions: undefined },
-  { type: 'ASSIGNED' as const, status: 'READY', instanceStatus: 'NEW', actions: undefined },
+  { type: 'SHARED' as const, status: 'READY', instanceStatus: 'NEW' as const, actions: undefined },
+  { type: 'ASSIGNED' as const, status: 'READY', instanceStatus: 'NEW' as const, actions: undefined },
   { type: 'ASSIGNED' as const, actions: { canEdit: false, canDelete: false } },
   { type: 'SHARED' as const, actions: { canEdit: false, canDelete: false } },
   { type: null, actions: { canEdit: true, canDelete: true } },

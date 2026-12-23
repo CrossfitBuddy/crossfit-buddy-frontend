@@ -39,6 +39,24 @@ beforeEach(() => {
   remove.mockReset()
 })
 
+it('фильтрует по статусу тренировки и отдельно показывает выполнение атлета', async () => {
+  get.mockImplementation(async (_path, { params }) => ({
+    data: { items: params.status === 'READY' ? [{ ...workout, instanceStatus: 'DONE' }] : [], page: 0, totalPages: 1 },
+  }))
+  const user = userEvent.setup()
+  renderWorkouts()
+  const filter = screen.getByLabelText('Статус тренировки')
+  await user.selectOptions(filter, 'READY')
+  const row = await screen.findByRole('link', { name: /Fran/ })
+  expect(within(row).getByText('Тренировка · Готова')).toBeInTheDocument()
+  expect(within(row).getByText('Моё выполнение · Завершена')).toBeInTheDocument()
+  await user.selectOptions(filter, 'COMPLETED')
+  await screen.findByText('По заданным условиям ничего не найдено')
+  expect(get).toHaveBeenLastCalledWith('/v1/workouts', expect.objectContaining({
+    params: expect.objectContaining({ status: 'COMPLETED' }),
+  }))
+})
+
 it('отправляет поиск и фильтры вместе и сбрасывает страницу при смене условий', async () => {
   get.mockImplementation(async (_path, { params }) => ({
     data: { items: params.q ? [] : [workout], page: params.page, totalPages: params.q ? 0 : 2 },
@@ -49,7 +67,7 @@ it('отправляет поиск и фильтры вместе и сбрас
   await user.click(screen.getByRole('button', { name: 'Дальше' }))
   await screen.findByText('Страница 2')
   await user.selectOptions(screen.getByLabelText('Источник'), 'ASSIGNED')
-  await user.selectOptions(screen.getByLabelText('Статус'), 'READY')
+  await user.selectOptions(screen.getByLabelText('Статус тренировки'), 'READY')
   fireEvent.change(screen.getByLabelText('С даты'), { target: { value: '2026-11-15' } })
   fireEvent.change(screen.getByLabelText('По дату'), { target: { value: '2026-11-17' } })
   await user.type(screen.getByRole('searchbox'), '  Cindy  ')
@@ -108,7 +126,7 @@ it('убирает карточки при отказе в доступе к с�
   const user = userEvent.setup()
   renderWorkouts()
   await screen.findByRole('heading', { name: 'Fran' })
-  await user.selectOptions(screen.getByLabelText('Статус'), 'CANCELLED')
+  await user.selectOptions(screen.getByLabelText('Статус тренировки'), 'CANCELLED')
   expect(await screen.findByRole('alert')).toHaveTextContent('У вас нет доступа к списку тренировок.')
   expect(screen.queryByRole('heading', { name: 'Fran' })).not.toBeInTheDocument()
 })
