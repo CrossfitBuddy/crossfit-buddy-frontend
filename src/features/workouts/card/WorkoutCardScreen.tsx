@@ -9,6 +9,7 @@ import { WorkoutActions } from './WorkoutActions'
 import { WorkoutCard } from './WorkoutCard'
 import { getWorkoutErrorKind, workoutCardApi } from './workoutCardApi'
 import type { WorkoutCardApi } from './types'
+import { TrainerWorkoutCard } from '../results/TrainerWorkoutCard'
 
 type WorkoutCardScreenProps = {
   id: string
@@ -17,10 +18,11 @@ type WorkoutCardScreenProps = {
   onEdit?: () => void
   onDeleted?: () => void
   api?: WorkoutCardApi
+  isTrainer?: boolean
   isAthlete?: boolean
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, onDeleted, isAthlete = false, api = workoutCardApi }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, onDeleted, isAthlete = false, isTrainer = false, api = workoutCardApi }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -85,10 +87,12 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, on
 
   const sharedOwner = checkOwner && access.isSuccess && !access.isFetching && access.data
   return <>
-      {isAthlete && workout.data.instanceStatus && (
-        <WorkoutExecutionActions key={`execution:${accountKey}:${id}`} workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
-      )}
-    <WorkoutCard workout={workout.data} />
+    {isAthlete && workout.data.instanceStatus && (
+      <WorkoutExecutionActions key={`execution:${accountKey}:${id}`} workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
+    )}
+    {isTrainer
+      ? <TrainerWorkoutCard workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
+      : <WorkoutCard workout={workout.data} />}
     {accessError === 'unknown' && (
       <Button block loading={access.isFetching} onClick={() => void access.refetch()}>Повторить проверку доступа</Button>
     )}

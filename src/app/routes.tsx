@@ -8,6 +8,7 @@ import { FormatsScreen } from '../features/formats/FormatsScreen'
 import { WorkoutExecutionPage } from '../features/workouts/execution/WorkoutExecutionPage'
 import { SubscriptionsPage } from '../features/subscriptions/SubscriptionsPage'
 import { WorkoutsPage } from '../features/workouts/WorkoutsPage'
+import { TrainerResultsPage } from '../features/workouts/results/TrainerResultsPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { ExerciseEditorPage } from '../pages/ExerciseEditorPage'
 import { PlaceholderPage } from '../pages/PlaceholderPage'
@@ -39,6 +40,8 @@ export const appRoutes: AppRoute[] = [
   { path: '/workouts/new', title: 'Новая тренировка', roles: ['ATHLETE', 'TRAINER'], element: <WorkoutCreatePage /> },
   { path: '/workouts/:workoutId/execution', title: 'Выполнение тренировки', roles: ['ATHLETE'], element: <WorkoutExecutionPage /> },
   { path: '/workouts/:workoutId', title: 'Тренировка', roles: allRoles, element: <WorkoutsPage /> },
+  { path: '/workouts/:workoutId/results/athletes/:athleteId', title: 'Результаты атлета', roles: ['TRAINER'], element: <TrainerResultsPage mode="athlete" /> },
+  { path: '/workouts/:workoutId/results/stages/:stageId', title: 'Результаты этапа', roles: ['TRAINER'], element: <TrainerResultsPage mode="stage" /> },
   {
     path: '/workouts/:workoutId/edit',
     title: 'Редактирование тренировки',
