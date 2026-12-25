@@ -1,3 +1,4 @@
+import type { WorkoutResult } from '../result/workoutResultApi'
 import type { EquipmentValueDTO } from '../../exercises/equipmentValues'
 import type { MetricValueDTO } from '../../exercises/metricValues'
 
@@ -40,6 +41,7 @@ export type WorkoutMaterial = {
 }
 
 export type WorkoutDetails = {
+  result?: WorkoutResult | null
   id: string
   title: string
   description: string | null
