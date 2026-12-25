@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { formatDuration, isSafeUrl, workoutFormatName } from './workoutCardFormat'
 import type { WorkoutDetails, WorkoutStage } from './types'
 import { WorkoutStageCard } from './WorkoutStageCard'
+import { instanceStatusLabels } from '../execution/instanceStatus'
 
 function materialLabel(type: string) {
   switch (type) {
@@ -19,6 +20,11 @@ export function WorkoutCard({ workout, stageAction }: { workout: WorkoutDetails;
     <article className="space-y-6">
       <section className="rounded-2xl bg-white p-4">
         <h2 className="text-2xl font-black">{workout.title}</h2>
+        {workout.instanceStatus && (
+          <span className="mt-2 inline-block rounded-full bg-lime-100 px-3 py-1 text-sm font-bold">
+            {instanceStatusLabels[workout.instanceStatus]}
+          </span>
+        )}
         {workout.description && <p className="mt-2 whitespace-pre-wrap text-stone-700">{workout.description}</p>}
         <dl className="mt-4 grid gap-2 text-sm">
           {formats.length > 0 && (

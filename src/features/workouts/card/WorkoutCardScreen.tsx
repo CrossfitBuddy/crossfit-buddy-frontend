@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Spin } from 'antd'
 import { useEffect } from 'react'
+import { WorkoutExecutionActions } from '../execution/WorkoutExecutionActions'
 import { getApiErrorStatus } from '../../../api/session'
 import { fetchWorkoutEditResponse } from '../fetchOwnWorkoutApi'
 import { canAthleteEditWorkout } from './workoutPermissions'
@@ -18,9 +19,10 @@ type WorkoutCardScreenProps = {
   onDeleted?: () => void
   api?: WorkoutCardApi
   isTrainer?: boolean
+  isAthlete?: boolean
 }
 
-export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, onDeleted, api = workoutCardApi, isTrainer = false }: WorkoutCardScreenProps) {
+export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, onDeleted, isAthlete = false, isTrainer = false, api = workoutCardApi }: WorkoutCardScreenProps) {
   const workout = useQuery({
     queryKey: ['workout-card', accountKey, id],
     queryFn: ({ signal }) => api.getWorkout(id, signal),
@@ -85,6 +87,9 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, on
 
   const sharedOwner = checkOwner && access.isSuccess && !access.isFetching && access.data
   return <>
+    {isAthlete && workout.data.instanceStatus && (
+      <WorkoutExecutionActions key={`execution:${accountKey}:${id}`} workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
+    )}
     {isTrainer
       ? <TrainerWorkoutCard workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
       : <WorkoutCard workout={workout.data} />}

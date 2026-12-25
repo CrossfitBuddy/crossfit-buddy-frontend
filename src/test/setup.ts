@@ -10,6 +10,8 @@ afterAll(async () => {
   // Ant Design очищает ошибки формы через 10 мс даже после размонтирования.
   await act(async () => {
     await new Promise<void>((resolve) => window.setTimeout(resolve, 10))
+    // Даём React обработать отложенные обновления до закрытия jsdom.
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
   })
 })
 

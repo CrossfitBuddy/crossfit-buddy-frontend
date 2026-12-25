@@ -2,6 +2,7 @@ import type { EquipmentValueDTO } from '../../exercises/equipmentValues'
 import type { MetricValueDTO } from '../../exercises/metricValues'
 
 export type WorkoutExercise = {
+  roundExerciseId?: string | null
   id: string
   name: string
   position: number
@@ -43,11 +44,11 @@ export type WorkoutDetails = {
   title: string
   description: string | null
   durationSeconds: number | null
+  instanceStatus?: 'NEW' | 'IN_PROGRESS' | 'DONE' | null
   stages: WorkoutStage[]
   materials: WorkoutMaterial[]
   type?: 'OWN' | 'ASSIGNED' | 'SHARED' | null
   status?: string | null
-  instanceStatus?: string | null
   actions?: { canEdit: boolean; canDelete: boolean }
 }
 
