@@ -11,7 +11,7 @@ export function WorkoutStageCard({ stage, action, result, children }: {
   children?: ReactNode
 }) {
   return (
-    <section aria-label={stage.format} className="rounded-2xl bg-white p-4">
+    <section aria-label={stage.format} className="rounded-2xl bg-white p-4 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-lg font-black">{stage.format}</h3>
         {action}

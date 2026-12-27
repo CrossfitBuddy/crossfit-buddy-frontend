@@ -26,7 +26,7 @@ export function WorkoutCard({ workout, stageAction, isAthlete = false }: {
 
   return (
     <article className="space-y-6">
-      <section className="rounded-2xl bg-white p-4">
+      <section className="rounded-2xl bg-white p-4 wrap-anywhere">
         <h2 className="text-2xl font-black">{workout.title}</h2>
         {workout.instanceStatus && (
           <span className="mt-2 inline-block rounded-full bg-lime-100 px-3 py-1 text-sm font-bold">
