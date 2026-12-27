@@ -1,4 +1,5 @@
 import { Button, InputNumber } from 'antd'
+import { isValidRoundCount, MAX_ROUND_COUNT } from './workoutFormatCatalog'
 import { exercises } from '../exercises/catalog'
 import { getStageRounds, patchWorkoutStage, type WorkoutRoundDraft, type WorkoutStageDraft } from './workoutDraft'
 
@@ -23,7 +24,7 @@ export function WorkoutStageRounds({ title, stageIndex, stage, disabled, onStart
   return (
     <div id={`stage-round-${stageIndex}`} className="workout-stage-round-block mt-5 space-y-5">
       {rounds.map((group, roundIndex) => {
-        const validCount = Number.isInteger(group.repeatCount) && group.repeatCount > 0 && group.repeatCount <= 2147483647
+        const validCount = isValidRoundCount(group.repeatCount)
         const inputId = `round-repeat-${stageIndex}-${roundIndex}`
         return (
           <div key={roundIndex} className="flex flex-col gap-3">
@@ -32,15 +33,16 @@ export function WorkoutStageRounds({ title, stageIndex, stage, disabled, onStart
               <>
                 <label className="flex items-center justify-between gap-3 text-sm" htmlFor={inputId}>
                   Повторений раунда {roundIndex + 1}
-                  <InputNumber id={inputId} min={1} max={2147483647} controls={false} changeOnBlur={false}
+                  {/* С min и max InputNumber не вызывает onChange при вставке числа вне диапазона. */}
+                  <InputNumber id={inputId} aria-valuemin={1} aria-valuemax={MAX_ROUND_COUNT} controls={false} changeOnBlur={false}
                     disabled={disabled} inputMode="numeric" value={Number.isFinite(group.repeatCount) ? group.repeatCount : null}
                     status={validCount ? undefined : 'error'} aria-invalid={!validCount}
                     aria-describedby={validCount ? undefined : `${inputId}-error`}
                     onChange={(value) => updateRounds(rounds.map((round, index) =>
                       index === roundIndex ? { ...round, repeatCount: typeof value === 'number' ? value : NaN } : round))} />
                 </label>
-                {!validCount ? <p id={`${inputId}-error`} role="alert" className="text-sm text-red-600">Введите целое число повторений раунда от 1 до 2147483647.</p> : null}
-                {group.repeatCount > 1 ? <p className="text-sm text-stone-500">Повторений раунда: {group.repeatCount}</p> : null}
+                {!validCount ? <p id={`${inputId}-error`} role="alert" className="text-sm text-red-600">Введите целое число повторений раунда от 1 до {MAX_ROUND_COUNT}.</p> : null}
+                {validCount && group.repeatCount > 1 ? <p className="text-sm text-stone-500">Повторений раунда: {group.repeatCount}</p> : null}
                 <ol className="space-y-2" aria-label={`Упражнения этапа ${title}${roundIndex ? `, раунд ${roundIndex + 1}` : ''}`}>
                   {group.round.map((item, index) => {
                     const exercise = item.exercise ?? exercises.find((entry) => entry.id === item.exerciseId)

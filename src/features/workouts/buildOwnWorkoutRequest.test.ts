@@ -30,7 +30,7 @@ formats.forEach((format) => {
     expect(request!.stages[0].format).toBe(format)
     expect(request!.stages[0].workoutStageId).toBe(WOD_STAGE_INDEX + 1)
     expect(request!.stages[0].rounds[0].exercises[0].exerciseId).toMatch(/^[0-9a-f-]{36}$/i)
-    if (format === 'FOR_TIME') expect(request!.stages[0].targetRounds).toBeGreaterThan(0)
+    if (format === 'FOR_TIME') expect(request!.stages[0].targetRounds).toBe(1)
     if (format === 'AMRAP') expect(request!.stages[0].timeLimitSeconds).toBeGreaterThan(0)
     if (format === 'EMOM') {
       expect(request!.stages[0].timeLimitSeconds).toBeGreaterThan(0)
@@ -41,6 +41,19 @@ formats.forEach((format) => {
       expect(request!.stages[0].targetRounds).toBeUndefined()
     }
   })
+})
+
+it('не пропускает ошибочный For Time при наличии другого заполненного этапа', () => {
+  fillWod('AMRAP')
+  const round = getWorkoutDraft().stages[WOD_STAGE_INDEX].round
+  patchWorkoutStage(1, {
+    format: 'FOR_TIME', round, roundRepeatCount: 3, additionalRounds: [{ repeatCount: 2, round }],
+  })
+  const request = buildOwnWorkoutRequest(getWorkoutDraft())!
+  expect(request.stages.map((stage) => stage.targetRounds)).toEqual([5, undefined])
+
+  patchWorkoutStage(1, { roundRepeatCount: NaN })
+  expect(buildOwnWorkoutRequest(getWorkoutDraft())).toBeNull()
 })
 
 it('передаёт уникальные ID выбранных атлетов только при активной роли тренера', () => {

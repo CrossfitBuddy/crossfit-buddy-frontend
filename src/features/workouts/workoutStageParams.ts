@@ -1,7 +1,19 @@
 import type { WorkoutFormatType } from './ownWorkoutTypes'
-import { findCatalogItem, formatStageParamsSummary, type StageParamField } from './workoutFormatCatalog'
+import { getStageRounds, type WorkoutStageDraft } from './workoutDraft'
+import { findCatalogItem, formatStageParamsSummary, isValidRoundCount, type StageParamField } from './workoutFormatCatalog'
 
 export const WOD_STAGE_INDEX = 2
+
+export const getStageParams = (stage: WorkoutStageDraft): Record<string, number> => {
+  if (stage.format !== 'FOR_TIME') return stage.params
+  let targetRounds = 0
+  for (const { repeatCount, round } of getStageRounds(stage)) {
+    if (!round.length) continue
+    if (!isValidRoundCount(repeatCount)) return {}
+    targetRounds += repeatCount
+  }
+  return { targetRounds }
+}
 
 export const stageParamFields = (format: WorkoutFormatType): StageParamField[] => findCatalogItem(format)?.paramFields ?? []
 

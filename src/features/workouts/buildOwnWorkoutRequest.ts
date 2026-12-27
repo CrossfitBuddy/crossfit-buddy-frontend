@@ -2,8 +2,8 @@ import { toWorkoutExerciseRequest } from '../exercises/metricParameters'
 import type { UserRole } from '../../app/auth/types'
 import type { OwnWorkoutRequest, WorkoutStageRequest } from './ownWorkoutTypes'
 import { getStageRounds, type WorkoutDraft, type WorkoutStageDraft } from './workoutDraft'
-import { findCatalogItem } from './workoutFormatCatalog'
-import { areStageParamsValid } from './workoutStageParams'
+import { findCatalogItem, isValidRoundCount } from './workoutFormatCatalog'
+import { areStageParamsValid, getStageParams } from './workoutStageParams'
 
 const minutesToSeconds = (minutes: number) => Math.round(minutes * 60)
 
@@ -32,14 +32,18 @@ const stageTimingFields = (
 const mapStage = (stage: WorkoutStageDraft): WorkoutStageRequest | null => {
   if (!stage.format || stage.round.length === 0) return null
   const catalog = findCatalogItem(stage.format)
-  if (!catalog || !areStageParamsValid(stage.format, stage.params)) return null
+  const params = getStageParams(stage)
+  if (!catalog || !areStageParamsValid(stage.format, params)) {
+    if (stage.format === 'FOR_TIME') throw new Error('Проверьте раунды этапа')
+    return null
+  }
 
   return {
     workoutStageId: stage.workoutStageId,
     format: stage.format,
-    ...stageTimingFields(stage.format, stage.params),
+    ...stageTimingFields(stage.format, params),
     rounds: getStageRounds(stage).map((round) => {
-      if (!Number.isInteger(round.repeatCount) || round.repeatCount < 1 || round.repeatCount > 2147483647 || !round.round.length) {
+      if (!isValidRoundCount(round.repeatCount) || !round.round.length) {
         throw new Error('Проверьте раунды этапа')
       }
       return { repeatCount: round.repeatCount, exercises: round.round.map(toWorkoutExerciseRequest) }

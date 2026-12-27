@@ -38,6 +38,22 @@ it('сохраняет отдельные раунды с порядком, па
   ] })
 })
 
+it('пересчитывает устаревший итог For Time при редактировании и сохраняет его при повторном открытии', () => {
+  const response = ownWorkoutFixture()
+  const stage = response.stages[0]
+  stage.format = 'FOR_TIME'
+  stage.timeLimitSeconds = null
+  stage.targetRounds = 1
+  stage.rounds.unshift({ repeatCount: 3, exercises: [{ exerciseId: workoutExerciseId }] })
+
+  const request = buildOwnWorkoutRequest(mapWorkoutEditResponseToDraft(response))!
+  expect(request.stages[0].targetRounds).toBe(5)
+  expect(request.stages[0].rounds.map((round) => round.repeatCount)).toEqual([3, 2])
+
+  const reopened = mapWorkoutEditResponseToDraft(workoutEditResponseSchema.parse(request))
+  expect(buildOwnWorkoutRequest(reopened)?.stages[0].targetRounds).toBe(5)
+})
+
 it('открывает тренировку без даты и ждёт ввода даты для сохранения', () => {
   const response = workoutEditResponseSchema.parse({ ...ownWorkoutFixture(), datetime: null })
   const draft = mapWorkoutEditResponseToDraft(response)
