@@ -30,7 +30,7 @@ function WorkoutInfo({ workout }: { workout: Workout }) {
           </span>
         )}
       </div>
-      <h2 className="mt-3 text-lg font-bold">{workout.title?.trim() || 'Тренировка без названия'}</h2>
+      <h2 className="mt-3 text-lg font-bold wrap-anywhere">{workout.title?.trim() || 'Тренировка без названия'}</h2>
       <p className="text-sm text-stone-600">
         {workout.date ? (
           <>Дата проведения: <time dateTime={workout.date}>{dateFormat.format(new Date(workout.date))} UTC</time></>
