@@ -1,5 +1,11 @@
 import type { WorkoutExercise, WorkoutStage } from './types'
 
+const formatNames: Record<string, string> = {
+  EMOM: 'EMOM', FOR_TIME: 'For Time', AMRAP: 'AMRAP', TABATA: 'TABATA', FREE: 'Free Format',
+}
+
+export const workoutFormatName = (format: string) => formatNames[format] ?? format
+
 export function formatClock(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60

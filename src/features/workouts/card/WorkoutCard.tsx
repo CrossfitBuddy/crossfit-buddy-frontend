@@ -1,16 +1,9 @@
-import { exerciseParams, formatDuration, isSafeUrl, stageParams } from './workoutCardFormat'
-import { StageResult } from '../result/StageResult'
+import type { ReactNode } from 'react'
+import { formatDuration, isSafeUrl, workoutFormatName } from './workoutCardFormat'
+import type { WorkoutDetails, WorkoutStage } from './types'
+import { WorkoutStageCard } from './WorkoutStageCard'
 import { instanceStatusLabels } from '../execution/instanceStatus'
-import type { WorkoutDetails } from './types'
-import { WorkoutEquipmentDetails } from './WorkoutEquipmentDetails'
-import { WorkoutMetricDetails } from './WorkoutMetricDetails'
-
-const formatNames: Record<string, string> = {
-  EMOM: 'EMOM',
-  FOR_TIME: 'For Time',
-  AMRAP: 'AMRAP',
-  FREE: 'Free Format',
-}
+import { StageResult } from '../result/StageResult'
 
 function materialLabel(type: string) {
   switch (type) {
@@ -21,11 +14,15 @@ function materialLabel(type: string) {
   }
 }
 
-export function WorkoutCard({ workout, isAthlete = false }: { workout: WorkoutDetails; isAthlete?: boolean }) {
+export function WorkoutCard({ workout, stageAction, isAthlete = false }: {
+  workout: WorkoutDetails
+  stageAction?: (stage: WorkoutStage) => ReactNode
+  isAthlete?: boolean
+}) {
   const result = isAthlete && workout.instanceStatus === 'DONE' && workout.result?.status === 'COMPLETED'
     && workout.result.executionStatus === 'DONE'
     ? workout.result : null
-  const formats = [...new Set(workout.stages.map((stage) => formatNames[stage.complexFormat] ?? stage.complexFormat))]
+  const formats = [...new Set(workout.stages.map(stage => workoutFormatName(stage.complexFormat)))]
 
   return (
     <article className="space-y-6">
@@ -54,37 +51,10 @@ export function WorkoutCard({ workout, isAthlete = false }: { workout: WorkoutDe
       </section>
 
       {workout.stages.length === 0 && <p className="text-stone-500">В тренировке пока нет этапов</p>}
-      {workout.stages.map((stage) => {
-        const params = stageParams(stage)
+      {workout.stages.map(stage => {
         const score = result?.stages.find(item => item.complexId === stage.id)
-        return (
-          <section key={stage.id} aria-label={stage.format} className="rounded-2xl bg-white p-4">
-            <h3 className="text-lg font-black">{stage.format}</h3>
-            <p className="text-sm text-stone-500">{[formatNames[stage.complexFormat] ?? stage.complexFormat, ...params].join(' · ')}</p>
-            {score && <StageResult stage={stage} score={score} />}
-            <div className="mt-4 space-y-4">
-              {stage.rounds.map((round) => (
-                <div key={round.id}>
-                  <h4 className="font-bold">
-                    Раунд {round.position}
-                    {round.repeatCount > 1 && <span className="font-normal text-stone-500"> · повторений раунда: {round.repeatCount}</span>}
-                  </h4>
-                  <ol className="mt-2 space-y-2">
-                    {round.exercises.map((exercise, index) => (
-                      <li key={`${exercise.id}-${exercise.position}`} className="rounded-xl bg-stone-50 px-3 py-2">
-                        <p className="font-semibold">{index + 1}. {exercise.name}</p>
-                        {exerciseParams(exercise).length > 0 && <p className="text-sm text-stone-600">{exerciseParams(exercise).join(' · ')}</p>}
-                        {Boolean(exercise.metricValues?.length) && <WorkoutMetricDetails exerciseId={exercise.id} values={exercise.metricValues!} />}
-                        {exercise.notes && <p className="text-sm italic text-stone-500">{exercise.notes}</p>}
-                        {Boolean(exercise.equipmentValues?.length) && <WorkoutEquipmentDetails exerciseId={exercise.id} values={exercise.equipmentValues!} />}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              ))}
-            </div>
-          </section>
-        )
+        return <WorkoutStageCard key={stage.id} stage={stage} action={stageAction?.(stage)}
+          result={score && <StageResult stage={stage} score={score} />} />
       })}
 
       {result?.comment && (
