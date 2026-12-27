@@ -3,6 +3,7 @@ import { formatDuration, isSafeUrl, workoutFormatName } from './workoutCardForma
 import type { WorkoutDetails, WorkoutStage } from './types'
 import { WorkoutStageCard } from './WorkoutStageCard'
 import { instanceStatusLabels } from '../execution/instanceStatus'
+import { StageResult } from '../result/StageResult'
 
 function materialLabel(type: string) {
   switch (type) {
@@ -13,7 +14,14 @@ function materialLabel(type: string) {
   }
 }
 
-export function WorkoutCard({ workout, stageAction }: { workout: WorkoutDetails; stageAction?: (stage: WorkoutStage) => ReactNode }) {
+export function WorkoutCard({ workout, stageAction, isAthlete = false }: {
+  workout: WorkoutDetails
+  stageAction?: (stage: WorkoutStage) => ReactNode
+  isAthlete?: boolean
+}) {
+  const result = isAthlete && workout.instanceStatus === 'DONE' && workout.result?.status === 'COMPLETED'
+    && workout.result.executionStatus === 'DONE'
+    ? workout.result : null
   const formats = [...new Set(workout.stages.map(stage => workoutFormatName(stage.complexFormat)))]
 
   return (
@@ -43,7 +51,18 @@ export function WorkoutCard({ workout, stageAction }: { workout: WorkoutDetails;
       </section>
 
       {workout.stages.length === 0 && <p className="text-stone-500">В тренировке пока нет этапов</p>}
-      {workout.stages.map(stage => <WorkoutStageCard key={stage.id} stage={stage} action={stageAction?.(stage)} />)}
+      {workout.stages.map(stage => {
+        const score = result?.stages.find(item => item.complexId === stage.id)
+        return <WorkoutStageCard key={stage.id} stage={stage} action={stageAction?.(stage)}
+          result={score && <StageResult stage={stage} score={score} />} />
+      })}
+
+      {result?.comment && (
+        <section className="rounded-2xl bg-white p-4">
+          <h3 className="font-bold">Комментарий к результату</h3>
+          <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{result.comment}</p>
+        </section>
+      )}
 
       {workout.materials.length > 0 && (
         <section aria-label="Дополнительные материалы" className="rounded-2xl bg-white p-4">

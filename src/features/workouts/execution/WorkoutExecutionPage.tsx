@@ -6,6 +6,7 @@ import { useAuth } from '../../../app/auth/useAuth'
 import { getApiErrorStatus } from '../../../api/session'
 import { formatClock } from '../card/workoutCardFormat'
 import { workoutCardApi } from '../card/workoutCardApi'
+import { WorkoutResultForm } from '../result/WorkoutResultForm'
 import { StageForm } from './StageForm'
 import { useWorkoutRequestGuard } from './useWorkoutRequestGuard'
 import { stageElapsedSeconds, workoutExecutionApi, type StageScore } from './workoutExecutionApi'
@@ -106,11 +107,18 @@ export function WorkoutExecutionPage() {
       ) : !workout.data || !execution.data || blockingError ? (
         <Alert type="error" showIcon title="Не удалось загрузить выполнение тренировки" action={retry} />
       ) : execution.data.executionFinished ? (
-        <section className="space-y-3 rounded-2xl bg-white p-4">
-          <h2 className="text-xl font-bold">Результат тренировки</h2>
-          <p>Все этапы завершены. Показатели сохранены в черновике.</p>
-          <p>Итог пока не отправлен. Форма сохранения результата ещё недоступна.</p>
-        </section>
+        execution.data.draft && workout.data.instanceStatus !== 'DONE' ? (
+          <WorkoutResultForm key={`${accountKey}:${execution.data.draft.resultId}`} workoutId={workoutId}
+            refreshing={execution.isFetching || workout.isFetching || refreshFailed}
+            accountKey={accountKey} draft={execution.data.draft} onSessionExpired={signOut}
+            stages={workout.data.stages.map(item => ({
+              ...item,
+              timeLimitSeconds: execution.data.complexes.find(complex => complex.complexId === item.id)?.timeLimitSeconds
+                ?? item.timeLimitSeconds,
+            }))} />
+        ) : (
+          <Alert type="warning" title="Черновик недоступен. Проверьте результат в карточке тренировки." />
+        )
       ) : stage && current?.startedAt ? (
         <section className="space-y-3 rounded-2xl bg-white p-4">
           <h2 className="text-xl font-bold">{stage.format} · {stage.complexFormat}</h2>

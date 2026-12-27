@@ -92,7 +92,7 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, on
     )}
     {isTrainer
       ? <TrainerWorkoutCard workout={workout.data} accountKey={accountKey} onSessionExpired={onSessionExpired} />
-      : <WorkoutCard workout={workout.data} />}
+      : <WorkoutCard workout={workout.data} isAthlete={isAthlete} />}
     {accessError === 'unknown' && (
       <Button block loading={access.isFetching} onClick={() => void access.refetch()}>Повторить проверку доступа</Button>
     )}

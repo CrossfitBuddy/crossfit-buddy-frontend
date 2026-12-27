@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import type { WorkoutRound } from '../card/types'
 import { RoundMetrics } from './RoundMetrics'
 import { readRounds } from './readRounds'
+import { stageScoreLimit } from './stageLimits'
 import { stageElapsedSeconds, type StageScore } from './workoutExecutionApi'
 
 const fields = {
@@ -51,7 +52,7 @@ export function StageForm({ rounds = [], format, timerOrigin, limit, pending, fa
         {inputs.map(([name, label]) => (
           <label key={name} className="block">{label}
             <input required name={name} type="number" inputMode="numeric" min="0" step="1"
-              max={name === 'completedMinutes' && limit != null ? Math.floor(limit / 60) : 2147483647}
+              max={stageScoreLimit(name, limit) ?? 2147483647}
               className="mt-1 block w-full rounded-lg border border-stone-400 p-2" />
           </label>
         ))}

@@ -4,7 +4,12 @@ import { WorkoutEquipmentDetails } from './WorkoutEquipmentDetails'
 import { WorkoutMetricDetails } from './WorkoutMetricDetails'
 import { exerciseParams, stageParams, workoutFormatName } from './workoutCardFormat'
 
-export function WorkoutStageCard({ stage, action, children }: { stage: WorkoutStage; action?: ReactNode; children?: ReactNode }) {
+export function WorkoutStageCard({ stage, action, result, children }: {
+  stage: WorkoutStage
+  action?: ReactNode
+  result?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <section aria-label={stage.format} className="rounded-2xl bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -12,6 +17,7 @@ export function WorkoutStageCard({ stage, action, children }: { stage: WorkoutSt
         {action}
       </div>
       <p className="text-sm text-stone-500">{[workoutFormatName(stage.complexFormat), ...stageParams(stage)].join(' · ')}</p>
+      {result}
       <div className="mt-4 space-y-4">
         {stage.rounds.map(round => (
           <div key={round.id}>
