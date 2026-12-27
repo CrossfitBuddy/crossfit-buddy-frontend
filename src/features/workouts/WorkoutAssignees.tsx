@@ -33,7 +33,7 @@ export function WorkoutAssignees({ accountId, value, disabled, onChange, onSessi
   return <section className="space-y-3 rounded-2xl bg-white p-4" aria-labelledby="workout-assignees">
     <h2 id="workout-assignees" className="text-lg font-bold">Назначить атлетам</h2>
     <p className="text-sm text-stone-600">Выберите подписчиков. Если никого не выбрать, тренировка сохранится у вас.</p>
-    <fieldset disabled={disabled} className="space-y-3">
+    <fieldset disabled={disabled} className="flex flex-col gap-3">
       <legend className="sr-only">Атлеты для назначения</legend>
       {subscribers.isPending && <div role="status" className="flex items-center gap-2"><Spin size="small" />Загрузка подписчиков…</div>}
       {subscribers.isError && <div role="alert" className="space-y-2">
@@ -43,7 +43,9 @@ export function WorkoutAssignees({ accountId, value, disabled, onChange, onSessi
       {subscribers.isSuccess && !active.length && <p className="text-sm text-stone-500">Активных подписчиков пока нет. Можно сохранить тренировку для себя.</p>}
       {options.length > 0 && <Checkbox.Group<string> className="!grid gap-3" options={options}
         value={value.map(athlete => athlete.id)} onChange={select} disabled={disabled} />}
-      <Button size="small" onClick={() => void subscribers.refetch()} loading={subscribers.isFetching} disabled={disabled}>Обновить список</Button>
+      <Button className="self-start" size="small" onClick={() => void subscribers.refetch()} loading={subscribers.isFetching} disabled={disabled}>
+        Обновить список
+      </Button>
     </fieldset>
   </section>
 }
