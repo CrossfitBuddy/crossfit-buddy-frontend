@@ -205,6 +205,32 @@ it('передаёт оставшееся оборудование после у
   }), demoExerciseId))
 })
 
+it('сохраняет фото оборудования, фото и видео упражнения без crypto.randomUUID', async ({ onTestFinished }) => {
+  vi.stubGlobal('crypto', {})
+  onTestFinished(() => { vi.unstubAllGlobals() })
+  URL.createObjectURL = vi.fn(() => 'blob:preview')
+  URL.revokeObjectURL = vi.fn()
+  vi.mocked(uploadMedia)
+    .mockResolvedValueOnce('equipment-id')
+    .mockResolvedValueOnce('image-id')
+    .mockResolvedValueOnce('video-id')
+  const { user, saveExercise } = setup(demoExerciseId)
+
+  const equipmentInput = await screen.findByLabelText('Добавить изображение оборудования')
+  await user.upload(equipmentInput, new File(['png'], 'kettlebell.png', { type: 'image/png' }))
+  await user.upload(screen.getByLabelText('Добавить медиафайл'), new File(['jpg'], 'swing.jpg', { type: 'image/jpeg' }))
+  await user.upload(screen.getByLabelText('Добавить видео'), new File(['mp4'], 'swing.mp4', { type: 'video/mp4' }))
+  await waitFor(() => expect(saveButton()).toBeEnabled())
+  await user.click(saveButton())
+
+  await screen.findByText('Список упражнений')
+  expect(saveExercise.mock.calls[0][0]).toMatchObject({
+    equipment: [{ image: [{ response: { fileId: 'equipment-id' } }] }],
+    media: [{ response: { fileId: 'image-id' } }],
+    video: [{ response: { fileId: 'video-id' } }],
+  })
+})
+
 it('блокирует сохранение до окончания замены и сохраняет новый fileId при повторной попытке', async () => {
   const { user, saveExercise } = setup(demoExerciseId, {
     ...demoExercise, media: [{ uid: 'old', name: 'old.png', status: 'done', response: { fileId: 'old' } }],

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { IMAGE_TYPES } from './exerciseValidation'
 import { downloadMedia, uploadMedia } from './mediaApi'
 
+let nextUploadId = 1
+
 type Props = {
   label: string
   video?: boolean
@@ -63,7 +65,12 @@ export function ImageUpload({ label, video = false, fileList = [], disabled, onC
     const controller = new AbortController()
     active.current = controller
     retryFile.current = source
-    const item: UploadFile = { uid: crypto.randomUUID(), name: source.name, status: 'uploading', originFileObj: source as UploadFile['originFileObj'] }
+    const item: UploadFile = {
+      uid: `local-${nextUploadId++}`,
+      name: source.name,
+      status: 'uploading',
+      originFileObj: source as UploadFile['originFileObj'],
+    }
     emit.current?.({ fileList: [item] })
     try {
       const fileId = await uploadMedia(source, controller.signal)
