@@ -26,7 +26,7 @@ export function WorkoutStageRounds({ title, stageIndex, stage, disabled, onStart
         const validCount = Number.isInteger(group.repeatCount) && group.repeatCount > 0 && group.repeatCount <= 2147483647
         const inputId = `round-repeat-${stageIndex}-${roundIndex}`
         return (
-          <div key={roundIndex} className="space-y-3">
+          <div key={roundIndex} className="flex flex-col gap-3">
             <h3 className="font-bold">Раунд {roundIndex + 1}</h3>
             {group.round.length > 0 ? (
               <>
