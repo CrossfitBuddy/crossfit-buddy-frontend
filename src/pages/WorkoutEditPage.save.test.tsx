@@ -13,23 +13,26 @@ import { mockCatalogApi } from '../features/exercises/mockCatalogApi'
 import { resetSelection } from '../features/exercises/selection'
 import { CreateWorkoutError } from '../features/workouts/createWorkoutTypes'
 import { mapWorkoutEditResponseToDraft } from '../features/workouts/ownWorkoutResponse'
-import { getWorkoutDraft, getWorkoutDraftSource, patchWorkoutDraft, resetWorkoutDraft, type WorkoutDraft } from '../features/workouts/workoutDraft'
+import { activateWorkoutDraft, getWorkoutDraft, getWorkoutDraftSource, hasWorkoutDraft, patchWorkoutDraft, replaceWorkoutDraft, resetWorkoutDraft, type WorkoutDraft } from '../features/workouts/workoutDraft'
 import { WorkoutCreatePage } from './WorkoutCreatePage'
 import { WorkoutEditPage } from './WorkoutEditPage'
 import { equipmentApi } from '../features/exercises/equipmentApi'
+import type { UserRole } from '../app/auth/types'
 vi.mock('../features/exercises/equipmentApi', async importOriginal => ({
   ...await importOriginal<typeof import('../features/exercises/equipmentApi')>(), equipmentApi: { getForExercise: vi.fn() },
 }))
 
 const fetchOwnWorkout = vi.fn<(id: string) => Promise<WorkoutDraft>>()
 const updateOwnWorkout = vi.fn()
-const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }))
+const { signOut, auth } = vi.hoisted(() => ({
+  signOut: vi.fn(), auth: { activeRole: 'ATHLETE' as UserRole },
+}))
 vi.mock('antd', async (importOriginal) => ({
   ...await importOriginal<typeof import('antd')>(),
   message: { success: vi.fn(), error: vi.fn() },
 }))
 vi.mock('../app/auth/useAuth', () => ({
-  useAuth: () => ({ signOut, user: { id: '1c2a36f8-07dc-49fc-bc9f-b450537f4453' }, activeRole: 'ATHLETE' }),
+  useAuth: () => ({ signOut, user: { id: '1c2a36f8-07dc-49fc-bc9f-b450537f4453' }, activeRole: auth.activeRole }),
 }))
 
 function draft(name = 'Из API') {
@@ -49,6 +52,7 @@ function draft(name = 'Из API') {
 }
 
 beforeEach(() => {
+  auth.activeRole = 'ATHLETE'
   resetWorkoutDraft()
   resetSelection()
   fetchOwnWorkout.mockReset().mockResolvedValue(draft())
@@ -59,8 +63,8 @@ beforeEach(() => {
 })
 
 function renderEdit(client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })) {
-  const cardKey = ['workout-card', `${workoutOwnerId}:ATHLETE`, ownWorkoutId]
-  const listKey = ['workouts', workoutOwnerId, 'ATHLETE']
+  const cardKey = ['workout-card', `${workoutOwnerId}:${auth.activeRole}`, ownWorkoutId]
+  const listKey = ['workouts', workoutOwnerId, auth.activeRole]
   client.setQueryData(cardKey, { title: 'Старая карточка' })
   client.setQueryData(listKey, { items: [] })
   render(
@@ -82,6 +86,176 @@ function renderEdit(client = new QueryClient({ defaultOptions: { queries: { retr
   )
   return { client, cardKey, listKey }
 }
+
+it.each(['ATHLETE', 'TRAINER'] as const)('после сохранения в другой роли обновляет черновик %s', async initialRole => {
+  auth.activeRole = initialRole
+  let serverName = 'Из API'
+  fetchOwnWorkout.mockImplementation(async () => draft(serverName))
+  updateOwnWorkout.mockImplementation(async (_id, request) => {
+    serverName = request.name
+    return { id: ownWorkoutId }
+  })
+  const user = userEvent.setup()
+  const { client } = renderEdit()
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = initialRole === 'ATHLETE' ? 'TRAINER' : 'ATHLETE'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  const title = await screen.findByDisplayValue('Из API')
+  await user.clear(title)
+  await user.type(title, 'После смены роли')
+  const otherCard = ['workout-card', `${workoutOwnerId}:${initialRole}`, ownWorkoutId]
+  client.setQueryData(otherCard, { title: 'Старая карточка' })
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(client.getQueryState(otherCard)?.isInvalidated).toBe(true)
+  auth.activeRole = initialRole
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  expect(await screen.findByDisplayValue('После смены роли')).toBeInTheDocument()
+  expect(screen.queryByDisplayValue('Из API')).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(updateOwnWorkout).toHaveBeenLastCalledWith(ownWorkoutId, expect.objectContaining({ name: 'После смены роли' }))
+})
+
+it('после ошибки PUT сохраняет черновики обеих ролей', async () => {
+  const user = userEvent.setup()
+  renderEdit()
+  const title = await screen.findByDisplayValue('Из API')
+  await user.clear(title)
+  await user.type(title, 'Черновик атлета')
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = 'TRAINER'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  await screen.findByDisplayValue('Из API')
+  updateOwnWorkout.mockRejectedValueOnce(new Error('Ошибка сети'))
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await waitFor(() => expect(message.error).toHaveBeenCalled())
+  expect(hasWorkoutDraft(`${workoutOwnerId}:TRAINER:${ownWorkoutId}`)).toBe(true)
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = 'ATHLETE'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  expect(await screen.findByDisplayValue('Черновик атлета')).toBeInTheDocument()
+  expect(fetchOwnWorkout).toHaveBeenCalledTimes(2)
+})
+
+it('после сохранения сохраняет черновики другой тренировки, пользователя и создания', async () => {
+  const sources = [`${workoutOwnerId}:ATHLETE:other-workout`, `other-user:TRAINER:${ownWorkoutId}`]
+  for (const source of sources) replaceWorkoutDraft(draft(source), source)
+  replaceWorkoutDraft(draft('Новая тренировка'))
+  renderEdit()
+  await screen.findByDisplayValue('Из API')
+  await userEvent.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(getWorkoutDraft().name).toBe('Новая тренировка')
+  for (const source of sources) {
+    expect(hasWorkoutDraft(source)).toBe(true)
+    act(() => activateWorkoutDraft(source))
+    expect(getWorkoutDraft().name).toBe(source)
+  }
+})
+
+it('позднее сохранение в другой роли обновляет уже открытую форму без возврата на карточку', async () => {
+  let serverName = 'Из API'
+  let finish: (value: { id: string }) => void = () => {}
+  fetchOwnWorkout.mockImplementation(async () => draft(serverName))
+  updateOwnWorkout.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  auth.activeRole = 'TRAINER'
+  const user = userEvent.setup()
+  renderEdit()
+  const title = await screen.findByDisplayValue('Из API')
+  await user.clear(title)
+  await user.type(title, 'Сохранено тренером')
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = 'ATHLETE'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  await screen.findByDisplayValue('Из API')
+  serverName = 'Сохранено тренером'
+  await act(async () => finish({ id: ownWorkoutId }))
+  expect(await screen.findByDisplayValue('Сохранено тренером')).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Редактирование' })).toBeInTheDocument()
+  expect(screen.queryByText('Карточка')).not.toBeInTheDocument()
+})
+
+it.each(['ATHLETE', 'TRAINER'] as const)('поздний PUT не стирает новые правки в роли %s', async role => {
+  let serverName = 'Из API'
+  let finish: (value: { id: string }) => void = () => {}
+  fetchOwnWorkout.mockImplementation(async () => draft(serverName))
+  updateOwnWorkout.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  auth.activeRole = role === 'ATHLETE' ? 'TRAINER' : 'ATHLETE'
+  const user = userEvent.setup()
+  renderEdit()
+  const title = await screen.findByDisplayValue('Из API')
+  await user.clear(title)
+  await user.type(title, 'Первое сохранение')
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = role
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  const freshTitle = await screen.findByDisplayValue('Из API')
+  await user.clear(freshTitle)
+  await user.type(freshTitle, 'Новые несохранённые правки')
+  serverName = 'Первое сохранение'
+  await act(async () => finish({ id: ownWorkoutId }))
+  expect(screen.getByDisplayValue('Новые несохранённые правки')).toBeInTheDocument()
+  expect(getWorkoutDraft().name).toBe('Новые несохранённые правки')
+  expect(getWorkoutDraftSource()).toBe(`${workoutOwnerId}:${role}:${ownWorkoutId}`)
+  expect(screen.getByRole('heading', { name: 'Редактирование' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(updateOwnWorkout).toHaveBeenLastCalledWith(ownWorkoutId, expect.objectContaining({ name: 'Новые несохранённые правки' }))
+})
+
+it('поздний PUT сохраняет новые параметры раунда в другой роли', async () => {
+  let finish: (value: { id: string }) => void = () => {}
+  updateOwnWorkout.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  auth.activeRole = 'TRAINER'
+  const user = userEvent.setup()
+  renderEdit()
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = 'ATHLETE'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  await screen.findByDisplayValue('Из API')
+  const count = screen.getByLabelText('Повторений раунда 1')
+  await user.clear(count)
+  await user.type(count, '7')
+  await act(async () => finish({ id: ownWorkoutId }))
+  expect(screen.getByLabelText('Повторений раунда 1')).toHaveValue('7')
+  expect(getWorkoutDraft().stages[2].roundRepeatCount).toBe(7)
+})
+
+it('поздний PUT не сбрасывает открытый редактор раунда другой роли', async () => {
+  let finish: (value: { id: string }) => void = () => {}
+  updateOwnWorkout.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  auth.activeRole = 'TRAINER'
+  const user = userEvent.setup()
+  renderEdit()
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = 'ATHLETE'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('button', { name: 'Изменить раунд' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Настроить 1 Упражнение из API' }))
+  const settings = within(screen.getByRole('dialog', { name: 'Упражнение из API' }))
+  const repetitions = settings.getByRole('spinbutton', { name: 'Повторения, раз' })
+  await user.clear(repetitions)
+  await user.type(repetitions, '32')
+  await user.click(settings.getByRole('button', { name: 'Закрыть' }))
+  await act(async () => finish({ id: ownWorkoutId }))
+  expect(screen.getByRole('heading', { name: 'Раунд' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await screen.findByRole('heading', { name: 'Редактирование' })
+  expect(getWorkoutDraft().stages[2].round[0].parameters.repetitions).toBe(32)
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(updateOwnWorkout.mock.calls[1][1].stages[0].rounds[0].exercises[0].repetitions).toBe(32)
+})
 
 it('предзаполняет инвентарь, меняет только одно вхождение и сохраняет значения после ошибки PUT', async () => {
   const value = draft()
@@ -112,7 +286,8 @@ it('предзаполняет инвентарь, меняет только о�
   expect(updateOwnWorkout.mock.calls[1][1].stages[0].rounds[0].exercises.map((item: { equipmentValues: { propertyValues: { value: number }[] }[] }) => item.equipmentValues[0].propertyValues[0].value)).toEqual([20, 24])
 })
 
-it('предзаполняет форму и после PUT обновляет настоящие ключи карточки/списка', async () => {
+it.each<UserRole>(['ATHLETE', 'TRAINER'])('предзаполняет форму и после PUT обновляет ключи карточки/списка для %s', async role => {
+  auth.activeRole = role
   const user = userEvent.setup()
   const { client, cardKey, listKey } = renderEdit()
   const title = await screen.findByDisplayValue('Из API')

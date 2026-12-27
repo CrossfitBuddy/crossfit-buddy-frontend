@@ -6,8 +6,8 @@ function isPlanned({ type, status, instanceStatus }: WorkoutDetails) {
     && (instanceStatus == null || instanceStatus === 'NEW')
 }
 
-/** Проверка для карточки, загруженной с активной ролью ATHLETE. */
-export function canAthleteEditWorkout(workout: WorkoutDetails): boolean | null {
+/** Проверка редактирования карточки для ATHLETE и TRAINER. */
+export function canEditWorkout(workout: WorkoutDetails): boolean | null {
   if (!isPlanned(workout)) return false
   const { type, status, actions } = workout
   if (actions) return actions.canEdit

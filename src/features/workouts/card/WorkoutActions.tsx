@@ -5,7 +5,7 @@ import { getApiErrorCode, getApiErrorStatus } from '../../../api/session'
 import { deleteWorkoutApi, deleteWorkoutErrorMessage, type DeleteWorkoutApi } from '../deleteWorkoutApi'
 import { workoutsListQueryKey } from '../workoutsQueryKeys'
 import { discardWorkoutEditDraft } from '../workoutDraft'
-import { canAthleteEditWorkout, canDeleteWorkout } from './workoutPermissions'
+import { canEditWorkout, canDeleteWorkout } from './workoutPermissions'
 import type { WorkoutDetails } from './types'
 
 type WorkoutActionsProps = {
@@ -35,7 +35,7 @@ export function WorkoutActions({ workout, accountKey, onEdit, onDeleted, onSessi
     return () => { mounted.current = false }
   }, [])
 
-  const canEdit = !disabled && !removed && onEdit && (canAthleteEditWorkout(workout) ?? sharedOwner)
+  const canEdit = !disabled && !removed && onEdit && (canEditWorkout(workout) ?? sharedOwner)
   const canDelete = !disabled && !removed && !deleteDenied && onDeleted && canDeleteWorkout(workout, sharedOwner)
   const shared = workout.type === 'SHARED' || sharedConfirmationRequired
 

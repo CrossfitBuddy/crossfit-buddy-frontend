@@ -188,7 +188,8 @@ export function WorkoutsPage() {
               <WorkoutCardScreen id={workoutId} accountKey={`${user.id}:${activeRole}`} onSessionExpired={signOut}
                 isTrainer={activeRole === 'TRAINER'}
                 isAthlete={activeRole === 'ATHLETE'}
-                onEdit={activeRole === 'ATHLETE' ? () => navigate(`/workouts/${workoutId}/edit`) : undefined}
+                onEdit={activeRole === 'ATHLETE' || activeRole === 'TRAINER'
+                  ? () => navigate(`/workouts/${workoutId}/edit`) : undefined}
                 onDeleted={() => navigate(backTo, { replace: true, state: { workoutDeleted: true } })} />
             )}
           </>
