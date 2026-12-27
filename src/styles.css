@@ -144,6 +144,11 @@ button, input { font: inherit; }
   border-radius: 0.625rem;
 }
 
+.workout-stage-param-input.ant-input-number-readonly {
+  width: 7rem !important;
+  padding-inline: 0;
+}
+
 .workout-stage-param-input.ant-input-number .ant-input-number-handler-wrap {
   display: none;
 }

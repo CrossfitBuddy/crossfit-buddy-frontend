@@ -53,13 +53,24 @@ it.each([0, 2])('не разрешает дробное число раундо�
     format: 'FREE', params: {}, round: [{ key: '1', exerciseId: 'burpee', parameters: {} }],
   })
   patchWorkoutStage(stageIndex, {
-    format: 'FOR_TIME', params: { targetRounds: 1.5 },
+    format: 'FOR_TIME', params: {}, roundRepeatCount: 1.5,
     round: [{ key: '2', exerciseId: 'burpee', parameters: {} }],
   })
   expect(validateWorkoutDraft(getWorkoutDraft()).ok).toBe(false)
 
-  patchWorkoutStage(stageIndex, { params: { targetRounds: 2 } })
+  patchWorkoutStage(stageIndex, { roundRepeatCount: 2 })
   expect(validateWorkoutDraft(getWorkoutDraft()).ok).toBe(true)
+})
+
+it('учитывает сумму всех повторений For Time в пределах целого числа API', () => {
+  const round = [{ key: '1', exerciseId: 'burpee', parameters: {} }]
+  patchWorkoutDraft({ datetime: '2026-12-04T10:00:00+07:00' })
+  patchWorkoutStage(WOD_STAGE_INDEX, {
+    format: 'FOR_TIME', round, roundRepeatCount: 100, additionalRounds: [{ repeatCount: 1, round }],
+  })
+  expect(validateWorkoutDraft(getWorkoutDraft()).ok).toBe(true)
+  patchWorkoutStage(WOD_STAGE_INDEX, { roundRepeatCount: 2147483647 })
+  expect(validateWorkoutDraft(getWorkoutDraft()).ok).toBe(false)
 })
 
 it('разрешает интервал EMOM в половину минуты', () => {

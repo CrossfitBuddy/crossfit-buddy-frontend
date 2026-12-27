@@ -25,9 +25,14 @@ const FORMAT_LABELS: Record<FormatType, string> = {
   FREE: 'Free Format',
 }
 
+export const MAX_ROUND_COUNT = 2147483647
+
+export const isValidRoundCount = (value: number) =>
+  Number.isInteger(value) && value >= 1 && value <= MAX_ROUND_COUNT
+
 const PARAM_FIELDS: Record<FormatType, StageParamField[]> = {
   AMRAP: [{ key: 'duration', label: 'Длительность', min: 1, max: 120, suffix: 'мин' }],
-  FOR_TIME: [{ key: 'targetRounds', label: 'Раундов', min: 1, max: 100, suffix: '', integer: true }],
+  FOR_TIME: [{ key: 'targetRounds', label: 'Раундов', min: 1, max: MAX_ROUND_COUNT, suffix: '', integer: true }],
   EMOM: [
     { key: 'duration', label: 'Длительность', min: 1, max: 120, suffix: 'мин' },
     { key: 'interval', label: 'Интервал', min: 0.5, max: 10, suffix: 'мин', step: 0.5 },
@@ -48,7 +53,7 @@ export const findCatalogItem = (format: WorkoutFormatType) =>
 export const defaultParamsForCatalogItem = (item: StageFormatCatalogItem): Record<string, number> => {
   const defaults: Record<FormatType, Record<string, number>> = {
     AMRAP: { duration: 12 },
-    FOR_TIME: { targetRounds: 5 },
+    FOR_TIME: {},
     EMOM: { duration: 12, interval: 1 },
     FREE: {},
   }

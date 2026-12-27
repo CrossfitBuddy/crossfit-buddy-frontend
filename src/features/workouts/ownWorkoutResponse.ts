@@ -67,7 +67,6 @@ export const mapWorkoutEditResponseToDraft = (response: WorkoutEditResponse): Wo
     const params: Record<string, number> = {}
     if (stage.timeLimitSeconds != null) params.duration = stage.timeLimitSeconds / 60
     if (stage.intervalSeconds != null) params.interval = stage.intervalSeconds / 60
-    if (stage.targetRounds != null) params.targetRounds = stage.targetRounds
     draft.stages[stage.workoutStageId - 1] = {
       workoutStageId: stage.workoutStageId, format: stage.format, params, round: rounds[0].round,
       roundRepeatCount: rounds[0].repeatCount, additionalRounds: rounds.slice(1),

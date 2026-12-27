@@ -1,7 +1,7 @@
 import { InputNumber, Select } from 'antd'
 import { WorkoutStageRounds } from './WorkoutStageRounds'
 import { defaultParamsForCatalogItem, STAGE_FORMAT_CATALOG } from './workoutFormatCatalog'
-import { invalidStageParamFields, stageParamFields, formatStageParamsSummary } from './workoutStageParams'
+import { getStageParams, invalidStageParamFields, stageParamFields, formatStageParamsSummary } from './workoutStageParams'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
 import { patchWorkoutStage, type WorkoutStageDraft } from './workoutDraft'
 
@@ -22,8 +22,9 @@ export function WorkoutStageSection({
   required,
   disabled,
 }: WorkoutStageSectionProps) {
+  const params = getStageParams(stage)
   const paramFields = stage.format ? stageParamFields(stage.format) : []
-  const invalidParams = stage.format ? invalidStageParamFields(stage.format, stage.params) : []
+  const invalidParams = stage.format ? invalidStageParamFields(stage.format, params) : []
 
   return (
     <section id={`stage-card-${stageIndex}`} className="workout-stage-card" aria-labelledby={`stage-${stageIndex}`}>
@@ -73,7 +74,9 @@ export function WorkoutStageSection({
             <p className="text-sm text-stone-500">Для этого формата параметры этапа не задаются</p>
           ) : null}
           {paramFields.map((field) => {
-            const invalid = invalidParams.some((entry) => entry.key === field.key)
+            const readOnly = field.key === 'targetRounds'
+            const value = params[field.key]
+            const invalid = readOnly ? value > field.max : invalidParams.some((entry) => entry.key === field.key)
             const inputId = `stage-param-${stageIndex}-${field.key}`
             const errorId = `param-error-${stageIndex}-${field.key}`
             return (
@@ -85,7 +88,7 @@ export function WorkoutStageSection({
                     id={inputId}
                     className="workout-stage-param-input"
                     size="large"
-                    min={field.min}
+                    min={readOnly ? undefined : field.min}
                     max={field.max}
                     step={field.step ?? 1}
                     controls={false}
@@ -94,20 +97,22 @@ export function WorkoutStageSection({
                     status={invalid ? 'error' : undefined}
                     aria-invalid={invalid}
                     aria-describedby={invalid ? errorId : undefined}
-                    value={stage.params[field.key] ?? null}
-                    onChange={(value) => {
-                      const params = { ...stage.params }
-                      if (typeof value === 'number') params[field.key] = value
-                      else delete params[field.key]
-                      patchWorkoutStage(stageIndex, { params })
+                    readOnly={readOnly}
+                    variant={readOnly ? 'borderless' : undefined}
+                    value={value ?? null}
+                    onChange={readOnly ? undefined : (nextValue) => {
+                      const nextParams = { ...params }
+                      if (typeof nextValue === 'number') nextParams[field.key] = nextValue
+                      else delete nextParams[field.key]
+                      patchWorkoutStage(stageIndex, { params: nextParams })
                     }}
                   />
                   <span className="workout-stage-param-suffix">{field.suffix}</span>
                 </div>
                 {invalid ? (
                   <p id={errorId} className="col-span-2 text-sm text-red-600" role="alert">
-                    {field.integer && !Number.isInteger(stage.params[field.key])
-                      ? 'Введите целое число раундов.'
+                    {readOnly
+                      ? `Сумма повторений раундов не должна превышать ${field.max}.`
                       : `Введите значение от ${field.min} до ${field.max}.`}
                   </p>
                 ) : null}
@@ -116,7 +121,7 @@ export function WorkoutStageSection({
           })}
           {paramFields.length > 1 ? (
             <p className="pt-1 text-xs font-bold uppercase tracking-wide text-[#65a30d]">
-              {formatStageParamsSummary(stage.format, stage.params)}
+              {formatStageParamsSummary(stage.format, params)}
             </p>
           ) : null}
         </div>
