@@ -103,6 +103,13 @@ export function discardWorkoutEditDraft(source: string) {
   if (snapshot) discardWorkoutDraft(snapshot)
 }
 
+export function discardOtherWorkoutEditDrafts(userId: string, workoutId: string, saved: WorkoutDraft) {
+  for (const role of ['ATHLETE', 'TRAINER']) {
+    const snapshot = drafts.get(`${userId}:${role}:${workoutId}`)
+    if (snapshot && snapshot !== saved) discardWorkoutDraft(snapshot)
+  }
+}
+
 export const resetWorkoutDraft = () => {
   drafts.clear()
   startNewWorkoutDraft()

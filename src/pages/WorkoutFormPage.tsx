@@ -29,6 +29,7 @@ import {
   getStageRounds,
   patchWorkoutDraft,
   discardWorkoutDraft,
+  discardOtherWorkoutEditDrafts,
   useWorkoutDraft,
 } from '../features/workouts/workoutDraft'
 
@@ -181,9 +182,19 @@ export function WorkoutFormPage({
       if (mode === 'edit') {
         if (!workoutId) throw new Error('Не удалось определить тренировку')
         await updateApi.updateOwnWorkout(workoutId, request)
-        await queryClient.invalidateQueries({ queryKey: workoutsListQueryKey })
-        await queryClient.invalidateQueries({ queryKey: ['workout-card', `${user?.id}:${activeRole}`, workoutId] })
-        await queryClient.invalidateQueries({ queryKey: ['workout-edit', workoutId] })
+        const keys = [
+          ['workout-edit', workoutId],
+          ...['ATHLETE', 'TRAINER'].flatMap(role => [
+            ['workout-card', `${user?.id}:${role}`, workoutId],
+            ['workout-edit-access', `${user?.id}:${role}`, workoutId],
+          ]),
+        ]
+        await Promise.all(keys.map(queryKey => queryClient.cancelQueries({ queryKey })))
+        if (user) discardOtherWorkoutEditDrafts(user.id, workoutId, draft)
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: workoutsListQueryKey }),
+          ...keys.map(queryKey => queryClient.invalidateQueries({ queryKey })),
+        ])
         return workoutId
       }
       const { id } = await createApi.createOwnWorkout(request)

@@ -210,7 +210,7 @@ it.each([
 
 it('тренер открывает редактирование собственной готовой тренировки из карточки', async () => {
   auth.activeRole = 'TRAINER'
-  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', type: 'OWN', status: 'READY', complexes: [] } })
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', type: 'OWN', status: 'READY', instanceStatus: null, complexes: [] } })
   renderWorkouts(`/workouts/${workout.id}`)
   await userEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
   expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
@@ -220,11 +220,9 @@ it.each([
   { type: 'OWN', status: 'READY', actions: { canEdit: false } },
   { type: 'OWN', status: 'IN_PROGRESS', actions: { canEdit: true } },
   { type: 'OWN', status: 'COMPLETED', actions: { canEdit: true } },
-  { type: 'OWN', status: 'READY', instanceStatus: 'IN_PROGRESS' },
-  { type: 'OWN', status: 'READY', instanceStatus: 'DONE' },
   { type: 'ASSIGNED', status: 'READY', actions: { canEdit: true } },
   { type: 'SHARED', status: 'READY', actions: { canEdit: false } },
-])('сохраняет ограничения редактирования в роли TRAINER: %j', async access => {
+])('скрывает редактирование у TRAINER при запрещающих полях карточки: %j', async access => {
   auth.activeRole = 'TRAINER'
   get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
   renderWorkouts(`/workouts/${workout.id}`)

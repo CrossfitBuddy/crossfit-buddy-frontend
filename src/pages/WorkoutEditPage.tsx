@@ -24,7 +24,6 @@ export function WorkoutEditPage({ fetchApi = fetchOwnWorkoutApi, updateApi = upd
   useWorkoutDraft()
   useLayoutEffect(() => { activateWorkoutDraft(sourceKey) }, [sourceKey])
   const loaded = getWorkoutDraftSource() === sourceKey
-  const initializedSource = useRef<string | null>(loaded ? sourceKey : null)
   const [formVersion, setFormVersion] = useState(0)
   const mounted = useRef(false)
   useEffect(() => {
@@ -47,8 +46,7 @@ export function WorkoutEditPage({ fetchApi = fetchOwnWorkoutApi, updateApi = upd
   }, [status, signOut])
 
   useEffect(() => {
-    if (workout.data && !workout.isFetching && !workout.isError && !loaded && initializedSource.current !== sourceKey) {
-      initializedSource.current = sourceKey
+    if (workout.data && !workout.isFetching && !workout.isError && !loaded) {
       replaceWorkoutDraft(workout.data, sourceKey)
     }
   }, [workout.data, workout.isFetching, workout.isError, loaded, sourceKey])
