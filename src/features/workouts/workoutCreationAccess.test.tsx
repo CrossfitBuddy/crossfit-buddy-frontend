@@ -44,3 +44,14 @@ it.each<UserRole>(['ATHLETE', 'TRAINER', 'ADMIN'])('применяет серв�
   )
   expect(screen.queryByRole('heading', { name: 'Новая тренировка' }) !== null).toBe(role !== 'ADMIN')
 })
+
+it.each<UserRole>(['ATHLETE', 'TRAINER', 'ADMIN'])('допускает атлета и тренера к маршруту редактирования: %s', role => {
+  auth.activeRole = role
+  const route = appRoutes.find(entry => entry.path === '/workouts/:workoutId/edit')!
+  render(
+    <MemoryRouter initialEntries={['/workouts/workout-id/edit']}>
+      <RoleGate roles={route.roles}><h1>Форма редактирования</h1></RoleGate>
+    </MemoryRouter>,
+  )
+  expect(screen.queryByRole('heading', { name: 'Форма редактирования' }) !== null).toBe(role !== 'ADMIN')
+})

@@ -4,12 +4,16 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { ownWorkoutFixture } from '../../test/ownWorkoutFixture'
+import type { UserRole } from '../../app/auth/types'
 import { WorkoutsPage } from './WorkoutsPage'
 
-const { get, remove } = vi.hoisted(() => ({ get: vi.fn(), remove: vi.fn() }))
+const { get, remove, auth } = vi.hoisted(() => ({
+  get: vi.fn(), remove: vi.fn(),
+  auth: { user: { id: 'athlete' }, activeRole: 'ATHLETE' as UserRole, signOut: vi.fn() },
+}))
 vi.mock('../../api/http', () => ({ api: { get, delete: remove } }))
 vi.mock('../../app/auth/useAuth', () => ({
-  useAuth: () => ({ user: { id: 'athlete' }, activeRole: 'ATHLETE', signOut: vi.fn() }),
+  useAuth: () => auth,
 }))
 
 const workout = {
@@ -37,6 +41,7 @@ function renderWorkouts(path = '/workouts') {
 beforeEach(() => {
   get.mockReset()
   remove.mockReset()
+  auth.activeRole = 'ATHLETE'
 })
 
 it('фильтрует по статусу тренировки и отдельно показывает выполнение атлета', async () => {
@@ -201,6 +206,42 @@ it.each([
   expect(get).toHaveBeenCalledTimes(1)
   expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
   expect(remove).not.toHaveBeenCalled()
+})
+
+it('тренер открывает редактирование собственной готовой тренировки из карточки', async () => {
+  auth.activeRole = 'TRAINER'
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', type: 'OWN', status: 'READY', complexes: [] } })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await userEvent.click(await screen.findByRole('button', { name: 'Редактировать' }))
+  expect(await screen.findByRole('heading', { name: 'Форма редактирования' })).toBeInTheDocument()
+})
+
+it.each([
+  { type: 'OWN', status: 'READY', actions: { canEdit: false } },
+  { type: 'OWN', status: 'IN_PROGRESS', actions: { canEdit: true } },
+  { type: 'OWN', status: 'COMPLETED', actions: { canEdit: true } },
+  { type: 'OWN', status: 'READY', instanceStatus: 'IN_PROGRESS' },
+  { type: 'OWN', status: 'READY', instanceStatus: 'DONE' },
+  { type: 'ASSIGNED', status: 'READY', actions: { canEdit: true } },
+  { type: 'SHARED', status: 'READY', actions: { canEdit: false } },
+])('сохраняет ограничения редактирования в роли TRAINER: %j', async access => {
+  auth.activeRole = 'TRAINER'
+  get.mockResolvedValue({ data: { id: workout.id, title: 'Fran', complexes: [], ...access } })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await screen.findByRole('heading', { name: 'Fran' })
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
+})
+
+it('тренер не видит редактирование чужой общей тренировки после отказа сервера', async () => {
+  auth.activeRole = 'TRAINER'
+  get.mockResolvedValueOnce({ data: { id: workout.id, title: 'Общая', type: 'SHARED', status: 'READY', complexes: [] } })
+    .mockRejectedValueOnce({ isAxiosError: true, response: { status: 403 } })
+  renderWorkouts(`/workouts/${workout.id}`)
+  await screen.findByRole('heading', { name: 'Общая' })
+  await waitFor(() => expect(get).toHaveBeenCalledWith(
+    `/v1/workouts/${workout.id}/edit`, { signal: expect.any(AbortSignal) },
+  ))
+  expect(screen.queryByRole('button', { name: 'Редактировать' })).not.toBeInTheDocument()
 })
 
 it.each([

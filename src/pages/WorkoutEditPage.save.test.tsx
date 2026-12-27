@@ -17,19 +17,22 @@ import { getWorkoutDraft, getWorkoutDraftSource, patchWorkoutDraft, resetWorkout
 import { WorkoutCreatePage } from './WorkoutCreatePage'
 import { WorkoutEditPage } from './WorkoutEditPage'
 import { equipmentApi } from '../features/exercises/equipmentApi'
+import type { UserRole } from '../app/auth/types'
 vi.mock('../features/exercises/equipmentApi', async importOriginal => ({
   ...await importOriginal<typeof import('../features/exercises/equipmentApi')>(), equipmentApi: { getForExercise: vi.fn() },
 }))
 
 const fetchOwnWorkout = vi.fn<(id: string) => Promise<WorkoutDraft>>()
 const updateOwnWorkout = vi.fn()
-const { signOut } = vi.hoisted(() => ({ signOut: vi.fn() }))
+const { signOut, auth } = vi.hoisted(() => ({
+  signOut: vi.fn(), auth: { activeRole: 'ATHLETE' as UserRole },
+}))
 vi.mock('antd', async (importOriginal) => ({
   ...await importOriginal<typeof import('antd')>(),
   message: { success: vi.fn(), error: vi.fn() },
 }))
 vi.mock('../app/auth/useAuth', () => ({
-  useAuth: () => ({ signOut, user: { id: '1c2a36f8-07dc-49fc-bc9f-b450537f4453' }, activeRole: 'ATHLETE' }),
+  useAuth: () => ({ signOut, user: { id: '1c2a36f8-07dc-49fc-bc9f-b450537f4453' }, activeRole: auth.activeRole }),
 }))
 
 function draft(name = 'Из API') {
@@ -49,6 +52,7 @@ function draft(name = 'Из API') {
 }
 
 beforeEach(() => {
+  auth.activeRole = 'ATHLETE'
   resetWorkoutDraft()
   resetSelection()
   fetchOwnWorkout.mockReset().mockResolvedValue(draft())
@@ -59,8 +63,8 @@ beforeEach(() => {
 })
 
 function renderEdit(client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })) {
-  const cardKey = ['workout-card', `${workoutOwnerId}:ATHLETE`, ownWorkoutId]
-  const listKey = ['workouts', workoutOwnerId, 'ATHLETE']
+  const cardKey = ['workout-card', `${workoutOwnerId}:${auth.activeRole}`, ownWorkoutId]
+  const listKey = ['workouts', workoutOwnerId, auth.activeRole]
   client.setQueryData(cardKey, { title: 'Старая карточка' })
   client.setQueryData(listKey, { items: [] })
   render(
@@ -112,7 +116,8 @@ it('предзаполняет инвентарь, меняет только о�
   expect(updateOwnWorkout.mock.calls[1][1].stages[0].rounds[0].exercises.map((item: { equipmentValues: { propertyValues: { value: number }[] }[] }) => item.equipmentValues[0].propertyValues[0].value)).toEqual([20, 24])
 })
 
-it('предзаполняет форму и после PUT обновляет настоящие ключи карточки/списка', async () => {
+it.each<UserRole>(['ATHLETE', 'TRAINER'])('предзаполняет форму и после PUT обновляет ключи карточки/списка для %s', async role => {
+  auth.activeRole = role
   const user = userEvent.setup()
   const { client, cardKey, listKey } = renderEdit()
   const title = await screen.findByDisplayValue('Из API')

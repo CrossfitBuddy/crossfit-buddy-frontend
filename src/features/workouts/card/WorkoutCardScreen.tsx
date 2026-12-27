@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { WorkoutExecutionActions } from '../execution/WorkoutExecutionActions'
 import { getApiErrorStatus } from '../../../api/session'
 import { fetchWorkoutEditResponse } from '../fetchOwnWorkoutApi'
-import { canAthleteEditWorkout } from './workoutPermissions'
+import { canEditWorkout } from './workoutPermissions'
 import { WorkoutActions } from './WorkoutActions'
 import { WorkoutCard } from './WorkoutCard'
 import { getWorkoutErrorKind, workoutCardApi } from './workoutCardApi'
@@ -30,7 +30,7 @@ export function WorkoutCardScreen({ id, accountKey, onSessionExpired, onEdit, on
     gcTime: 0,
   })
   const kind = getWorkoutErrorKind(workout.error)
-  const permission = onEdit && workout.isSuccess ? canAthleteEditWorkout(workout.data) : false
+  const permission = onEdit && workout.isSuccess ? canEditWorkout(workout.data) : false
   const checkOwner = permission === null
   const access = useQuery({
     queryKey: ['workout-edit-access', accountKey, id],

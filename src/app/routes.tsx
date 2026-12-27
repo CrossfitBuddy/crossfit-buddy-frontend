@@ -45,7 +45,7 @@ export const appRoutes: AppRoute[] = [
   {
     path: '/workouts/:workoutId/edit',
     title: 'Редактирование тренировки',
-    roles: ['ATHLETE'],
+    roles: ['ATHLETE', 'TRAINER'],
     element: <WorkoutEditPage />,
   },
   { path: '/history', title: 'История', roles: ['ATHLETE'], element: <PlaceholderPage title="История" />, icon: History },
