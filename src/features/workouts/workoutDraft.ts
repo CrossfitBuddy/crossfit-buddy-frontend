@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { clearRoundFlow } from './roundFlow'
+import { clearRoundFlow, getActiveStageIndex } from './roundFlow'
 import type { RoundExercise } from '../exercises/selection'
 import { cloneEquipmentValues } from '../exercises/equipmentValues'
 import type { WorkoutFormatType } from './ownWorkoutTypes'
@@ -57,6 +57,8 @@ export const createEmptyWorkoutDraft = (): WorkoutDraft => ({
 
 let draftSource: string | null = null
 const drafts = new Map<string | null, WorkoutDraft>([[null, createEmptyWorkoutDraft()]])
+// Изменение полей или этапов создаёт новый объект, которого здесь уже нет.
+const cleanDrafts = new WeakSet<WorkoutDraft>()
 const listeners = new Set<() => void>()
 
 const emit = () => listeners.forEach((listener) => listener())
@@ -105,8 +107,11 @@ export function discardWorkoutEditDraft(source: string) {
 
 export function discardOtherWorkoutEditDrafts(userId: string, workoutId: string, saved: WorkoutDraft) {
   for (const role of ['ATHLETE', 'TRAINER']) {
-    const snapshot = drafts.get(`${userId}:${role}:${workoutId}`)
-    if (snapshot && snapshot !== saved) discardWorkoutDraft(snapshot)
+    const source = `${userId}:${role}:${workoutId}`
+    const snapshot = drafts.get(source)
+    // В редакторе раунда изменения ещё не подтверждены в черновик формы.
+    const editingRound = source === draftSource && getActiveStageIndex() !== null
+    if (snapshot && snapshot !== saved && cleanDrafts.has(snapshot) && !editingRound) discardWorkoutDraft(snapshot)
   }
 }
 
@@ -118,7 +123,7 @@ export const resetWorkoutDraft = () => {
 export const replaceWorkoutDraft = (next: WorkoutDraft, source: string | null = null) => {
   if (source !== draftSource) clearRoundFlow()
   draftSource = source
-  drafts.set(source, {
+  const snapshot: WorkoutDraft = {
     ...next,
     stages: next.stages.map((stage) => ({
       ...stage,
@@ -135,7 +140,9 @@ export const replaceWorkoutDraft = (next: WorkoutDraft, source: string | null = 
         })),
       })),
     })),
-  })
+  }
+  drafts.set(source, snapshot)
+  cleanDrafts.add(snapshot)
   emit()
 }
 

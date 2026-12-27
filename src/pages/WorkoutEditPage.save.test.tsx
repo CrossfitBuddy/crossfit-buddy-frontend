@@ -178,6 +178,85 @@ it('позднее сохранение в другой роли обновля�
   expect(screen.queryByText('Карточка')).not.toBeInTheDocument()
 })
 
+it.each(['ATHLETE', 'TRAINER'] as const)('поздний PUT не стирает новые правки в роли %s', async role => {
+  let serverName = 'Из API'
+  let finish: (value: { id: string }) => void = () => {}
+  fetchOwnWorkout.mockImplementation(async () => draft(serverName))
+  updateOwnWorkout.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  auth.activeRole = role === 'ATHLETE' ? 'TRAINER' : 'ATHLETE'
+  const user = userEvent.setup()
+  renderEdit()
+  const title = await screen.findByDisplayValue('Из API')
+  await user.clear(title)
+  await user.type(title, 'Первое сохранение')
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = role
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  const freshTitle = await screen.findByDisplayValue('Из API')
+  await user.clear(freshTitle)
+  await user.type(freshTitle, 'Новые несохранённые правки')
+  serverName = 'Первое сохранение'
+  await act(async () => finish({ id: ownWorkoutId }))
+  expect(screen.getByDisplayValue('Новые несохранённые правки')).toBeInTheDocument()
+  expect(getWorkoutDraft().name).toBe('Новые несохранённые правки')
+  expect(getWorkoutDraftSource()).toBe(`${workoutOwnerId}:${role}:${ownWorkoutId}`)
+  expect(screen.getByRole('heading', { name: 'Редактирование' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(updateOwnWorkout).toHaveBeenLastCalledWith(ownWorkoutId, expect.objectContaining({ name: 'Новые несохранённые правки' }))
+})
+
+it('поздний PUT сохраняет новые параметры раунда в другой роли', async () => {
+  let finish: (value: { id: string }) => void = () => {}
+  updateOwnWorkout.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  auth.activeRole = 'TRAINER'
+  const user = userEvent.setup()
+  renderEdit()
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = 'ATHLETE'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  await screen.findByDisplayValue('Из API')
+  const count = screen.getByLabelText('Повторений раунда 1')
+  await user.clear(count)
+  await user.type(count, '7')
+  await act(async () => finish({ id: ownWorkoutId }))
+  expect(screen.getByLabelText('Повторений раунда 1')).toHaveValue('7')
+  expect(getWorkoutDraft().stages[2].roundRepeatCount).toBe(7)
+})
+
+it('поздний PUT не сбрасывает открытый редактор раунда другой роли', async () => {
+  let finish: (value: { id: string }) => void = () => {}
+  updateOwnWorkout.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+  auth.activeRole = 'TRAINER'
+  const user = userEvent.setup()
+  renderEdit()
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await user.click(screen.getByRole('link', { name: 'Открыть профиль' }))
+  auth.activeRole = 'ATHLETE'
+  await user.click(screen.getByRole('link', { name: 'Правка' }))
+  await screen.findByDisplayValue('Из API')
+  await user.click(screen.getByRole('button', { name: 'Изменить раунд' }))
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await user.click(screen.getByRole('button', { name: 'Настроить 1 Упражнение из API' }))
+  const settings = within(screen.getByRole('dialog', { name: 'Упражнение из API' }))
+  const repetitions = settings.getByRole('spinbutton', { name: 'Повторения, раз' })
+  await user.clear(repetitions)
+  await user.type(repetitions, '32')
+  await user.click(settings.getByRole('button', { name: 'Закрыть' }))
+  await act(async () => finish({ id: ownWorkoutId }))
+  expect(screen.getByRole('heading', { name: 'Раунд' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Готово' }))
+  await screen.findByRole('heading', { name: 'Редактирование' })
+  expect(getWorkoutDraft().stages[2].round[0].parameters.repetitions).toBe(32)
+  await user.click(screen.getByRole('button', { name: /Сохранить/ }))
+  await screen.findByText('Карточка')
+  expect(updateOwnWorkout.mock.calls[1][1].stages[0].rounds[0].exercises[0].repetitions).toBe(32)
+})
+
 it('предзаполняет инвентарь, меняет только одно вхождение и сохраняет значения после ошибки PUT', async () => {
   const value = draft()
   value.stages[2].round[0].equipmentValues = [kettlebellSelection(16)]
